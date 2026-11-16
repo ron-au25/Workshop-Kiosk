@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>67.0</apiVersion>
+    <isExposed>false</isExposed>
+    <description
+  >Dashboard Raised tab: kiosk-raised tasks in the territory with KPIs, filters and a one-Save edit drawer.</description>
+</LightningComponentBundle>

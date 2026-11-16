@@ -303,6 +303,10 @@ public with sharing class KioskController {
     public String actionType;
     @AuraEnabled
     public String actionDefinition;
+    @AuraEnabled
+    public String recordedById; // Recorded_By__c (worker who completed it)
+    @AuraEnabled
+    public String recordedByName;
   }
 
   public class TimeReportDTO {
@@ -417,6 +421,8 @@ public with sharing class KioskController {
     public String workDelayCodes;
     @AuraEnabled
     public String damageCodes;
+    @AuraEnabled
+    public String newNoteEntry; // formatted "[INI dd/mm/yy]: text"; server prepends to the current DB notes
   }
 
   public class MeasurePointDTO {
@@ -448,6 +454,10 @@ public with sharing class KioskController {
     public String defectLocation; // Defect_Location__c
     @AuraEnabled
     public String updateDate; // Update_Date__c
+    @AuraEnabled
+    public String recordedById; // Recorded_By__c (worker who last saved it)
+    @AuraEnabled
+    public String recordedByName;
     @AuraEnabled
     public String sourceDocumentId; // Source_Document__c (ContentDocument Id of the PDF)
     @AuraEnabled
@@ -583,6 +593,10 @@ public with sharing class KioskController {
     public String workTypeName; // WorkType.Name
     @AuraEnabled
     public String category; // repair | telematics | maintenance | other (from WorkTypeGroup)
+    @AuraEnabled
+    public Long startMs; // StartDate epoch ms (Safari-safe; startDate string is GMT 'yyyy-MM-dd HH:mm:ss')
+    @AuraEnabled
+    public Long lastModifiedMs; // optimistic-concurrency stamp for saveTaskChanges
   }
 
   public class CreateTaskRequest {
@@ -1408,7 +1422,9 @@ public with sharing class KioskController {
         Description,
         WorkPlanId,
         ActionType,
-        ActionDefinition
+        ActionDefinition,
+        Recorded_By__c,
+        Recorded_By__r.Name
       FROM WorkStep
       WHERE WorkOrderId = :workOrderId
       WITH SECURITY_ENFORCED
@@ -1422,6 +1438,8 @@ public with sharing class KioskController {
       sdto.description = ws.Description;
       sdto.actionType = ws.ActionType;
       sdto.actionDefinition = ws.ActionDefinition;
+      sdto.recordedById = ws.Recorded_By__c;
+      sdto.recordedByName = ws.Recorded_By__r?.Name;
       if (planMap.containsKey(ws.WorkPlanId))
         planMap.get(ws.WorkPlanId).steps.add(sdto);
     }
@@ -1430,6 +1448,7 @@ public with sharing class KioskController {
     // Time reports for this worker across the whole workpack (root + descendants):
     // the clock is kept on the workpack root, so a child page must still see it.
     String workerName = getWorkerName(payload.workerId);
+    Id workerSrId = parseId(payload.workerId);
     List<Time_Report__c> reports = [
       SELECT
         Id,
@@ -1445,7 +1464,7 @@ public with sharing class KioskController {
       WHERE
         (Work_Order__c = :timeRootId
         OR Work_Order__r.RootWorkOrderId = :timeRootId)
-        AND Resource_Name__c = :workerName
+        AND Service_Resource__c = :workerSrId
       WITH SECURITY_ENFORCED
       ORDER BY Start_Time__c DESC
       LIMIT 200
@@ -1503,6 +1522,13 @@ public with sharing class KioskController {
     );
     if (steps.isEmpty())
       throw new AuraHandledException('WORK_STEP_NOT_FOUND');
+    // Recorded_By__c = worker who completed the step; cleared when it moves off Completed.
+    if (status == 'Completed') {
+      if (steps[0].Status != 'Completed')
+        steps[0].Recorded_By__c = (Id) payload.workerId;
+    } else {
+      steps[0].Recorded_By__c = null;
+    }
     steps[0].Status = status;
     Database.update(steps[0], AccessLevel.SYSTEM_MODE);
   }
@@ -1527,6 +1553,8 @@ public with sharing class KioskController {
       throw new AuraHandledException('WORK_STEP_NOT_FOUND');
 
     WorkStep ws = steps[0];
+    if (ws.Status != 'Completed')
+      ws.Recorded_By__c = (Id) payload.workerId;
     ws.Status = 'Completed';
     Database.update(ws, AccessLevel.SYSTEM_MODE);
 
@@ -1558,12 +1586,13 @@ public with sharing class KioskController {
       throw new AuraHandledException('MISSING_INPUT');
 
     String workerName = getWorkerName(payload.workerId);
+    Id workerSrId = parseId(payload.workerId);
     Id rootWoId = resolveRootId((Id) workOrderId);
 
     List<Time_Report__c> open = [
       SELECT Id, Work_Order__c, Work_Order__r.RootWorkOrderId
       FROM Time_Report__c
-      WHERE Resource_Name__c = :workerName AND End_Time__c = NULL
+      WHERE Service_Resource__c = :workerSrId AND End_Time__c = NULL
       WITH SECURITY_ENFORCED
       ORDER BY Start_Time__c DESC
       LIMIT 1
@@ -1581,11 +1610,13 @@ public with sharing class KioskController {
     Time_Report__c tr = new Time_Report__c(
       Work_Order__c = rootWoId,
       Resource_Name__c = workerName,
+      Service_Resource__c = workerSrId,
       Start_Time__c = DateTime.now(),
       Related_To__c = rootWoId,
       Status__c = 'New'
     );
     insert tr;
+    stampWorkStart(rootWoId, tr.Start_Time__c);
 
     TimeReportDTO dto = new TimeReportDTO();
     dto.id = tr.Id;
@@ -1594,6 +1625,20 @@ public with sharing class KioskController {
     dto.isActive = true;
     dto.workOrderId = rootWoId;
     return dto;
+  }
+
+  // First clock-in on a workpack = when the asset went onto the floor. Written once to
+  // the root WorkOrder.Work_Start__c (StartDate keeps the planned start). SYSTEM_MODE:
+  // the call is already gated by the validated session token.
+  private static void stampWorkStart(Id rootWoId, DateTime startedAt) {
+    List<WorkOrder> roots = (List<WorkOrder>) Database.query(
+      'SELECT Id, Work_Start__c FROM WorkOrder WHERE Id = :rootWoId LIMIT 1',
+      AccessLevel.SYSTEM_MODE
+    );
+    if (roots.isEmpty() || roots[0].Work_Start__c != null)
+      return;
+    roots[0].Work_Start__c = startedAt;
+    Database.update(roots[0], AccessLevel.SYSTEM_MODE);
   }
 
   // Workpack root of any work order in the tree (the WO itself when it is the root).
@@ -1687,6 +1732,7 @@ public with sharing class KioskController {
       throw new AuraHandledException('MISSING_INPUT');
 
     String workerName = getWorkerName(payload.workerId);
+    Id workerSrId = parseId(payload.workerId);
 
     // Resolve the workpack root for the opened WO.
     Id rootWoId = resolveRootId((Id) workOrderId);
@@ -1700,7 +1746,7 @@ public with sharing class KioskController {
         Work_Order__r.RootWorkOrderId,
         Work_Order__r.WorkOrderNumber
       FROM Time_Report__c
-      WHERE Resource_Name__c = :workerName AND End_Time__c = NULL
+      WHERE Service_Resource__c = :workerSrId AND End_Time__c = NULL
       WITH SECURITY_ENFORCED
       ORDER BY Start_Time__c DESC
       LIMIT 1
@@ -1711,11 +1757,13 @@ public with sharing class KioskController {
     Time_Report__c tr = new Time_Report__c(
       Work_Order__c = rootWoId,
       Resource_Name__c = workerName,
+      Service_Resource__c = workerSrId,
       Start_Time__c = DateTime.now(),
       Related_To__c = rootWoId,
       Status__c = 'New'
     );
     insert tr;
+    stampWorkStart(rootWoId, tr.Start_Time__c);
     return toClockDTO(
       [
         SELECT
@@ -1739,10 +1787,11 @@ public with sharing class KioskController {
       throw new AuraHandledException('SESSION_EXPIRED');
 
     String workerName = getWorkerName(payload.workerId);
+    Id workerSrId = parseId(payload.workerId);
     List<Time_Report__c> open = [
       SELECT Id, End_Time__c
       FROM Time_Report__c
-      WHERE Resource_Name__c = :workerName AND End_Time__c = NULL
+      WHERE Service_Resource__c = :workerSrId AND End_Time__c = NULL
       WITH SECURITY_ENFORCED
     ];
     if (open.isEmpty())
@@ -1761,6 +1810,7 @@ public with sharing class KioskController {
       throw new AuraHandledException('SESSION_EXPIRED');
 
     String workerName = getWorkerName(payload.workerId);
+    Id workerSrId = parseId(payload.workerId);
     List<Time_Report__c> open = [
       SELECT
         Id,
@@ -1769,7 +1819,7 @@ public with sharing class KioskController {
         Work_Order__r.RootWorkOrderId,
         Work_Order__r.WorkOrderNumber
       FROM Time_Report__c
-      WHERE Resource_Name__c = :workerName AND End_Time__c = NULL
+      WHERE Service_Resource__c = :workerSrId AND End_Time__c = NULL
       WITH SECURITY_ENFORCED
       ORDER BY Start_Time__c DESC
       LIMIT 1
@@ -1798,8 +1848,16 @@ public with sharing class KioskController {
 
   // ─── Save notes + codes ───────────────────────────────────────────────────
 
+  /**
+   * Patch save for the Notes & codes panel. Only keys present in reqJson are written.
+   * newNoteEntry is prepended to the notes as they are in the DB right now (row locked
+   * FOR UPDATE), so a note another kiosk added since this one loaded is never lost.
+   * supervisorNotes (full overwrite) is still honoured for old callers when no
+   * newNoteEntry is sent. Cost: 1 SOQL + at most 1 DML.
+   * Returns {supervisorNotes, causeCodes, workDelayCodes, damageCodes} as saved.
+   */
   @AuraEnabled
-  public static void saveWorkOrderNotes(String token, String reqJson) {
+  public static String saveWorkOrderNotes(String token, String reqJson) {
     TokenPayload payload = validateToken(token);
     if (payload == null)
       throw new AuraHandledException('SESSION_EXPIRED');
@@ -1807,13 +1865,82 @@ public with sharing class KioskController {
       reqJson,
       SaveNotesRequest.class
     );
+    if (String.isBlank(req.workOrderId))
+      throw new AuraHandledException('MISSING_ID');
+    Set<String> sent = ((Map<String, Object>) JSON.deserializeUntyped(reqJson))
+      .keySet();
+    Id woId = (Id) req.workOrderId;
+    List<WorkOrder> cur = [
+      SELECT
+        Id,
+        ServiceTerritoryId,
+        Supervisor_Notes__c,
+        Cause_Codes__c,
+        Work_Delay_Codes__c,
+        Damage_Codes__c
+      FROM WorkOrder
+      WHERE Id = :woId
+      WITH SECURITY_ENFORCED
+      LIMIT 1
+      FOR UPDATE
+    ];
+    if (cur.isEmpty())
+      throw new AuraHandledException('NOT_FOUND');
+    WorkOrder db = cur[0];
+    if (
+      db.ServiceTerritoryId != null &&
+      db.ServiceTerritoryId != parseTerritory(payload.territoryId)
+    )
+      throw new AuraHandledException('NOT_ALLOWED');
 
-    WorkOrder wo = new WorkOrder(Id = req.workOrderId);
-    wo.Supervisor_Notes__c = req.supervisorNotes;
-    wo.Cause_Codes__c = req.causeCodes;
-    wo.Work_Delay_Codes__c = req.workDelayCodes;
-    wo.Damage_Codes__c = req.damageCodes;
-    update wo;
+    WorkOrder wo = new WorkOrder(Id = woId);
+    Boolean dirty = false;
+    if (String.isNotBlank(req.newNoteEntry)) {
+      String entry = req.newNoteEntry.trim();
+      wo.Supervisor_Notes__c = String.isBlank(db.Supervisor_Notes__c)
+        ? entry
+        : entry + '\n' + db.Supervisor_Notes__c;
+      dirty = true;
+    } else if (sent.contains('supervisorNotes')) {
+      wo.Supervisor_Notes__c = req.supervisorNotes;
+      dirty = true;
+    }
+    if (sent.contains('causeCodes')) {
+      wo.Cause_Codes__c = String.isBlank(req.causeCodes)
+        ? null
+        : req.causeCodes;
+      dirty = true;
+    }
+    if (sent.contains('workDelayCodes')) {
+      wo.Work_Delay_Codes__c = String.isBlank(req.workDelayCodes)
+        ? null
+        : req.workDelayCodes;
+      dirty = true;
+    }
+    if (sent.contains('damageCodes')) {
+      wo.Damage_Codes__c = String.isBlank(req.damageCodes)
+        ? null
+        : req.damageCodes;
+      dirty = true;
+    }
+    if (dirty)
+      update wo;
+    return JSON.serialize(
+      new Map<String, Object>{
+        'supervisorNotes' => wo.isSet('Supervisor_Notes__c')
+          ? wo.Supervisor_Notes__c
+          : db.Supervisor_Notes__c,
+        'causeCodes' => wo.isSet('Cause_Codes__c')
+          ? wo.Cause_Codes__c
+          : db.Cause_Codes__c,
+        'workDelayCodes' => wo.isSet('Work_Delay_Codes__c')
+          ? wo.Work_Delay_Codes__c
+          : db.Work_Delay_Codes__c,
+        'damageCodes' => wo.isSet('Damage_Codes__c')
+          ? wo.Damage_Codes__c
+          : db.Damage_Codes__c
+      }
+    );
   }
 
   // ─── Time tracking dashboard ──────────────────────────────────────────────
@@ -2429,6 +2556,8 @@ public with sharing class KioskController {
     dto.updateDate = mp.Update_Date__c == null
       ? null
       : String.valueOf(mp.Update_Date__c);
+    dto.recordedById = mp.Recorded_By__c;
+    dto.recordedByName = mp.Recorded_By__r?.Name;
     dto.sourceDocumentId = mp.Source_Document__c;
     dto.pageNumber = mp.Page_Number__c == null
       ? null
@@ -2502,6 +2631,8 @@ public with sharing class KioskController {
         Asset__c,
         Defect_Location__c,
         Update_Date__c,
+        Recorded_By__c,
+        Recorded_By__r.Name,
         Source_Document__c,
         Page_Number__c,
         Page_Position_Estimate__c,
@@ -2548,6 +2679,8 @@ public with sharing class KioskController {
         Asset__c,
         Defect_Location__c,
         Update_Date__c,
+        Recorded_By__c,
+        Recorded_By__r.Name,
         Source_Document__c,
         Page_Number__c,
         Page_Position_Estimate__c,
@@ -2723,22 +2856,35 @@ public with sharing class KioskController {
     );
 
     Measure_Point__c mp;
-    if (String.isNotBlank(req.id)) {
+    Boolean isUpdate = String.isNotBlank(req.id);
+    if (isUpdate) {
       mp = new Measure_Point__c(Id = req.id);
     } else {
       mp = new Measure_Point__c();
     }
-    mp.Component_Name__c = req.componentName;
-    mp.Measure_Type__c = req.measureType;
-    mp.Comments__c = req.comments;
-    mp.Review_Notes__c = req.reviewNotes;
-    mp.Measure_Value__c = req.measureValue;
+    // Patch semantics on update: only keys present in the request are written, so a
+    // client that omits a field (e.g. workExecution never sends defectLocation) can't
+    // blank it. Inserts write every field as before. Sending a key with null clears it.
+    Set<String> sent = ((Map<String, Object>) JSON.deserializeUntyped(reqJson))
+      .keySet();
+    if (!isUpdate || sent.contains('componentName'))
+      mp.Component_Name__c = req.componentName;
+    if (!isUpdate || sent.contains('measureType'))
+      mp.Measure_Type__c = req.measureType;
+    if (!isUpdate || sent.contains('comments'))
+      mp.Comments__c = req.comments;
+    if (!isUpdate || sent.contains('reviewNotes'))
+      mp.Review_Notes__c = req.reviewNotes;
+    if (!isUpdate || sent.contains('measureValue'))
+      mp.Measure_Value__c = req.measureValue;
     // Default the value type to Depth when capturing a measurement and none was supplied.
-    mp.MeasureValue_Type__c = (req.measureType == 'Measure' &&
-      String.isBlank(req.measureValueType))
-      ? 'Depth'
-      : req.measureValueType;
-    mp.Defect_Location__c = req.defectLocation;
+    if (!isUpdate || sent.contains('measureValueType'))
+      mp.MeasureValue_Type__c = (req.measureType == 'Measure' &&
+        String.isBlank(req.measureValueType))
+        ? 'Depth'
+        : req.measureValueType;
+    if (!isUpdate || sent.contains('defectLocation'))
+      mp.Defect_Location__c = req.defectLocation;
     // Always anchor the point to its work order / asset so kiosk-created points are not orphaned.
     // The WO's own asset wins over any client-supplied assetId (new points hang off the right component).
     // The four PDF fields (source/page/position/table) are never read from the request.
@@ -2760,6 +2906,7 @@ public with sharing class KioskController {
     }
     // Stamp the update date on every save (defaults to now for new and edited points).
     mp.Update_Date__c = DateTime.now();
+    mp.Recorded_By__c = (Id) payload.workerId;
 
     upsert mp;
 
@@ -2780,6 +2927,8 @@ public with sharing class KioskController {
         Asset__c,
         Defect_Location__c,
         Update_Date__c,
+        Recorded_By__c,
+        Recorded_By__r.Name,
         Source_Document__c,
         Page_Number__c,
         Page_Position_Estimate__c,
@@ -3047,13 +3196,15 @@ public with sharing class KioskController {
       : wo.Duration;
     t.comments = wo.Comment__c;
     t.workTypeName = wo.WorkType != null ? wo.WorkType.Name : null;
+    t.startMs = wo.StartDate?.getTime();
+    t.lastModifiedMs = wo.LastModifiedDate?.getTime();
     return t;
   }
 
   private static final String TASK_FIELDS =
     'Id, WorkOrderNumber, Subject, Status, Priority, Description, Cause_Codes__c, ' +
     'Work_Delay_Codes__c, StartDate, SAP_FLOC_Desc__c, Duration, DurationType, Comment__c, ' +
-    'WorkTypeId, WorkType.Name';
+    'WorkTypeId, WorkType.Name, LastModifiedDate';
 
   // Map a WorkTypeGroup name to a signal category. Breakdown = repair,
   // Condition (Monitoring) = telematics, (Preventive) Maintenance = maintenance.
@@ -3223,7 +3374,8 @@ public with sharing class KioskController {
     if (!planMap.isEmpty()) {
       for (
         WorkStep ws : (List<WorkStep>) Database.query(
-          'SELECT Id, Name, Status, ExecutionOrder, Description, WorkPlanId, ActionType, ActionDefinition ' +
+          'SELECT Id, Name, Status, ExecutionOrder, Description, WorkPlanId, ActionType, ActionDefinition, ' +
+            'Recorded_By__c, Recorded_By__r.Name ' +
             'FROM WorkStep WHERE WorkOrderId IN :woIds ' +
             'ORDER BY WorkPlanExecutionOrder ASC, ExecutionOrder ASC',
           AccessLevel.SYSTEM_MODE
@@ -3239,6 +3391,8 @@ public with sharing class KioskController {
         sdto.description = ws.Description;
         sdto.actionType = ws.ActionType;
         sdto.actionDefinition = ws.ActionDefinition;
+        sdto.recordedById = ws.Recorded_By__c;
+        sdto.recordedByName = ws.Recorded_By__r?.Name;
         planMap.get(ws.WorkPlanId).steps.add(sdto);
       }
     }
@@ -3983,6 +4137,7 @@ public with sharing class KioskController {
     wo.WorkTypeId = types[0].Id;
     if (req.raised == true) {
       wo.Raised_Task__c = true;
+      wo.Recorded_By__c = (Id) payload.workerId;
       if (String.isNotBlank(req.workTypeId))
         wo.WorkTypeId = (Id) req.workTypeId;
     }
@@ -4050,6 +4205,9 @@ public with sharing class KioskController {
   }
 
   // Raised tasks (Raised_Task__c = true) on an asset and all its descendants.
+  // Fixed 3 SOQL at any tree depth (org trees go 9 levels): look up the tapped
+  // asset's RootAssetId, load that whole tree (Id, ParentId) once, walk the
+  // descendants in memory. RootAssetId is maintained by the platform.
   @AuraEnabled(cacheable=false)
   public static List<TaskWoDTO> getRaisedTasks(String token, String assetId) {
     TokenPayload payload = validateToken(token);
@@ -4058,23 +4216,9 @@ public with sharing class KioskController {
     List<TaskWoDTO> out = new List<TaskWoDTO>();
     if (String.isBlank(assetId))
       return out;
-    Set<Id> assetIds = new Set<Id>{ (Id) assetId };
-    Set<Id> frontier = new Set<Id>{ (Id) assetId };
-    Integer depth = 0;
-    while (!frontier.isEmpty() && depth < 8) {
-      Set<Id> next = new Set<Id>();
-      for (Asset a : [
-        SELECT Id
-        FROM Asset
-        WHERE ParentId IN :frontier
-        WITH SECURITY_ENFORCED
-      ]) {
-        if (assetIds.add(a.Id))
-          next.add(a.Id);
-      }
-      frontier = next;
-      depth++;
-    }
+    Set<Id> assetIds = assetSubtree((Id) assetId);
+    if (assetIds.isEmpty())
+      return out;
     List<WorkOrder> rows = (List<WorkOrder>) Database.query(
       'SELECT ' +
         TASK_FIELDS +
@@ -4084,6 +4228,55 @@ public with sharing class KioskController {
     for (WorkOrder w : rows)
       out.add(mapTask(w));
     return out;
+  }
+
+  /** The asset plus every descendant (any depth); empty if the asset isn't readable. 2 SOQL. */
+  @TestVisible
+  private static Set<Id> assetSubtree(Id assetId) {
+    Set<Id> ids = new Set<Id>();
+    List<Asset> tapped = [
+      SELECT Id, RootAssetId
+      FROM Asset
+      WHERE Id = :assetId
+      WITH SECURITY_ENFORCED
+      LIMIT 1
+    ];
+    if (tapped.isEmpty())
+      return ids;
+    Id rootId = tapped[0].RootAssetId != null ? tapped[0].RootAssetId : assetId;
+    Map<Id, List<Id>> kidsOf = new Map<Id, List<Id>>();
+    List<Id> tree = new List<Id>();
+    for (Asset a : [
+      SELECT Id, ParentId
+      FROM Asset
+      WHERE RootAssetId = :rootId
+      WITH SECURITY_ENFORCED
+      LIMIT 50000
+    ]) {
+      tree.add(a.Id);
+      if (a.ParentId == null)
+        continue;
+      if (!kidsOf.containsKey(a.ParentId))
+        kidsOf.put(a.ParentId, new List<Id>());
+      kidsOf.get(a.ParentId).add(a.Id);
+    }
+    if (assetId == rootId) {
+      // tapped the root (the workpack default): the whole tree is the subtree
+      ids.addAll(tree);
+      ids.add(assetId);
+      return ids;
+    }
+    List<Id> queue = new List<Id>{ assetId };
+    ids.add(assetId);
+    for (Integer i = 0; i < queue.size(); i++) {
+      List<Id> kids = kidsOf.get(queue[i]);
+      if (kids == null)
+        continue;
+      for (Id k : kids)
+        if (ids.add(k))
+          queue.add(k);
+    }
+    return ids;
   }
 
   // ---- Kiosk config (supervisor/admin only to save) ----
@@ -4629,6 +4822,212 @@ public with sharing class KioskController {
   }
 
   // Query a single PM02 task work order with the full field projection, typed as WorkOrder.
+  // ---- Task patch save (one Save button, changed fields only) ----
+
+  private static final Set<String> TASK_DONE_STATUS = new Set<String>{
+    'Completed',
+    'Closed'
+  };
+
+  /** Fields read for a task row (Asset Review card + dashboard Raised tab). */
+  public static final String TASK_ROW_FIELDS =
+    TASK_FIELDS +
+    ', AssetId, Asset.Name, ParentWorkOrderId, ParentWorkOrder.WorkOrderNumber, ' +
+    'RootWorkOrderId, RootWorkOrder.WorkOrderNumber, ServiceTerritoryId, Raised_Task__c, ' +
+    'Recorded_By__c, Recorded_By__r.Name, CreatedDate';
+
+  /** Task row as a JSON-friendly map: the TaskWoDTO keys plus context for the dashboard. */
+  public static Map<String, Object> taskRow(WorkOrder wo) {
+    TaskWoDTO t = mapTask(wo);
+    Map<String, Object> m = (Map<String, Object>) JSON.deserializeUntyped(
+      JSON.serialize(t)
+    );
+    m.put('assetId', wo.AssetId);
+    m.put('assetName', wo.Asset?.Name);
+    m.put('parentId', wo.ParentWorkOrderId);
+    m.put('parentNumber', wo.ParentWorkOrder?.WorkOrderNumber);
+    m.put(
+      'workpackId',
+      wo.RootWorkOrderId != null ? wo.RootWorkOrderId : wo.Id
+    );
+    m.put(
+      'workpackNumber',
+      wo.RootWorkOrderId != null
+        ? wo.RootWorkOrder?.WorkOrderNumber
+        : wo.WorkOrderNumber
+    );
+    m.put('raised', wo.Raised_Task__c == true);
+    m.put('recordedById', wo.Recorded_By__c);
+    m.put('recordedByName', wo.Recorded_By__r?.Name);
+    m.put('createdMs', wo.CreatedDate?.getTime()); // startMs + lastModifiedMs come from mapTask
+
+    m.put('isDone', TASK_DONE_STATUS.contains(wo.Status));
+    return m;
+  }
+
+  /**
+   * Saves a task edit drawer in one call. changesJson holds ONLY the keys the worker
+   * changed (TaskWoDTO names: subject, description, status, priority, causeCodes,
+   * workDelayCodes, component, durationHours, startDate, comments); unknown keys are
+   * ignored and untouched fields are never written. An empty diff does no DML.
+   * lastModifiedMs (optional) = the row's LastModifiedDate when the drawer opened;
+   * a newer value on the record raises CONFLICT so one edit can't overwrite another.
+   * Cost: 2 SOQL (scope/conflict check, response row) + at most 1 DML.
+   * Returns the fresh row as JSON (see taskRow).
+   */
+  @AuraEnabled(cacheable=false)
+  public static String saveTaskChanges(
+    String token,
+    String workOrderId,
+    String changesJson,
+    Long lastModifiedMs
+  ) {
+    TokenPayload payload = validateToken(token);
+    if (payload == null)
+      throw new AuraHandledException('SESSION_EXPIRED');
+    if (String.isBlank(workOrderId))
+      throw new AuraHandledException('MISSING_ID');
+    Id woId = (Id) workOrderId;
+    List<WorkOrder> cur = [
+      SELECT Id, ServiceTerritoryId, LastModifiedDate
+      FROM WorkOrder
+      WHERE Id = :woId
+      WITH SECURITY_ENFORCED
+      LIMIT 1
+    ];
+    if (cur.isEmpty())
+      throw new AuraHandledException('TASK_NOT_FOUND');
+    if (
+      cur[0].ServiceTerritoryId != null &&
+      cur[0].ServiceTerritoryId != parseTerritory(payload.territoryId)
+    )
+      throw new AuraHandledException('NOT_ALLOWED');
+    if (
+      lastModifiedMs != null &&
+      cur[0].LastModifiedDate.getTime() > lastModifiedMs
+    )
+      throw new AuraHandledException('CONFLICT');
+
+    WorkOrder wo = buildTaskPatch(woId, changesJson);
+    if (wo != null)
+      update wo;
+    return JSON.serialize(taskRow(queryTaskRow(woId)));
+  }
+
+  /** One task row (taskRow JSON) — used by the task editor to rebase after a CONFLICT. 1 SOQL. */
+  @AuraEnabled(cacheable=false)
+  public static String getTaskRow(String token, String workOrderId) {
+    TokenPayload payload = validateToken(token);
+    if (payload == null)
+      throw new AuraHandledException('SESSION_EXPIRED');
+    if (String.isBlank(workOrderId))
+      throw new AuraHandledException('MISSING_ID');
+    Id woId = (Id) workOrderId;
+    List<WorkOrder> rows = (List<WorkOrder>) Database.query(
+      'SELECT ' +
+        TASK_ROW_FIELDS +
+        ' FROM WorkOrder WHERE Id = :woId WITH SECURITY_ENFORCED LIMIT 1'
+    );
+    if (rows.isEmpty())
+      throw new AuraHandledException('TASK_NOT_FOUND');
+    if (
+      rows[0].ServiceTerritoryId != null &&
+      rows[0].ServiceTerritoryId != parseTerritory(payload.territoryId)
+    )
+      throw new AuraHandledException('NOT_ALLOWED');
+    return JSON.serialize(taskRow(rows[0]));
+  }
+
+  /** Builds an Id-only WorkOrder carrying just the changed fields, or null when none. */
+  private static WorkOrder buildTaskPatch(Id woId, String changesJson) {
+    Map<String, Object> ch = String.isBlank(changesJson)
+      ? new Map<String, Object>()
+      : (Map<String, Object>) JSON.deserializeUntyped(changesJson);
+    WorkOrder wo = new WorkOrder(Id = woId);
+    Boolean dirty = false;
+    Map<String, String> textFields = new Map<String, String>{
+      'description' => 'Description',
+      'component' => 'SAP_FLOC_Desc__c',
+      'comments' => 'Comment__c'
+    };
+    Map<String, String> pickFields = new Map<String, String>{
+      'status' => 'Status',
+      'priority' => 'Priority',
+      'causeCodes' => 'Cause_Codes__c',
+      'workDelayCodes' => 'Work_Delay_Codes__c'
+    };
+    Map<String, Schema.SObjectField> fm = Schema.SObjectType.WorkOrder.fields.getMap();
+    for (String k : ch.keySet()) {
+      Object v = ch.get(k);
+      String raw = v == null ? null : String.valueOf(v).trim();
+      if (String.isBlank(raw))
+        raw = null;
+      if (k == 'subject') {
+        if (raw == null)
+          throw new AuraHandledException('SUBJECT_REQUIRED');
+        wo.Subject = raw.left(255);
+      } else if (textFields.containsKey(k)) {
+        wo.put(textFields.get(k), raw);
+      } else if (pickFields.containsKey(k)) {
+        String f = pickFields.get(k);
+        if (raw != null && !activePicklist(fm.get(f)).contains(raw))
+          throw new AuraHandledException('BAD_VALUE:' + k);
+        if (raw == null && (k == 'status' || k == 'priority'))
+          throw new AuraHandledException('BAD_VALUE:' + k);
+        wo.put(f, raw);
+      } else if (k == 'durationHours') {
+        Decimal d;
+        try {
+          d = raw == null ? null : Decimal.valueOf(raw);
+        } catch (Exception e) {
+          throw new AuraHandledException('BAD_VALUE:durationHours');
+        }
+        if (d != null && d < 0)
+          throw new AuraHandledException('BAD_VALUE:durationHours');
+        wo.Duration = d;
+        if (d != null)
+          wo.DurationType = 'Hours';
+      } else if (k == 'startDate') {
+        try {
+          wo.StartDate = raw == null
+            ? null
+            : (Datetime) JSON.deserialize('"' + raw + '"', Datetime.class);
+        } catch (Exception e) {
+          throw new AuraHandledException('BAD_VALUE:startDate');
+        }
+      } else {
+        continue;
+      }
+      dirty = true;
+    }
+    return dirty ? wo : null;
+  }
+
+  private static Id parseTerritory(String raw) {
+    try {
+      return String.isBlank(raw) ? null : Id.valueOf(raw);
+    } catch (Exception e) {
+      return null;
+    }
+  }
+
+  private static Set<String> activePicklist(Schema.SObjectField f) {
+    Set<String> out = new Set<String>();
+    for (Schema.PicklistEntry pe : f.getDescribe().getPicklistValues()) {
+      if (pe.isActive())
+        out.add(pe.getValue());
+    }
+    return out;
+  }
+
+  private static WorkOrder queryTaskRow(Id taskId) {
+    return ((List<WorkOrder>) Database.query(
+      'SELECT ' +
+        TASK_ROW_FIELDS +
+        ' FROM WorkOrder WHERE Id = :taskId WITH SECURITY_ENFORCED LIMIT 1'
+    ))[0];
+  }
+
   private static WorkOrder queryTaskById(Id taskId) {
     List<WorkOrder> rows = (List<WorkOrder>) Database.query(
       'SELECT ' +
@@ -5087,6 +5486,17 @@ public with sharing class KioskController {
   /** Public guard for other kiosk classes: true when the session token is valid. */
   public static Boolean isValidSession(String token) {
     return validateToken(token) != null;
+  }
+
+  /** Worker + territory from a valid session token, or null. For other kiosk classes. */
+  public static Map<String, String> sessionInfo(String token) {
+    TokenPayload p = validateToken(token);
+    if (p == null)
+      return null;
+    return new Map<String, String>{
+      'workerId' => p.workerId,
+      'territoryId' => p.territoryId
+    };
   }
 
   private static TokenPayload validateToken(String token) {

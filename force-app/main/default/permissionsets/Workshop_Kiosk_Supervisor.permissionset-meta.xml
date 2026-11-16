@@ -9,6 +9,10 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
+        <apexClass>KioskDashboardController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
         <apexClass>WorkpackDemoGenerator</apexClass>
         <enabled>true</enabled>
     </classAccesses>
@@ -19,6 +23,16 @@
         <externalCredentialPrincipal
     >Agentforce_API-KioskAgentPrincipal</externalCredentialPrincipal>
     </externalCredentialPrincipalAccesses>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Measure_Point__c.Recorded_By__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>WorkStep.Recorded_By__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
         <field>Asset.Asset_Type__c</field>
@@ -176,6 +190,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Time_Report__c.Service_Resource__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>Time_Report__c.Start_Time__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -202,6 +221,11 @@
     <fieldPermissions>
         <editable>false</editable>
         <field>WorkOrder.External_ID__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>WorkOrder.Recorded_By__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

@@ -217,6 +217,7 @@ export default class WorkOrderDetail extends LightningElement {
       this.causeCodes = d.causeCodes || "";
       this.workDelayCodes = d.workDelayCodes || "";
       this.damageCodes = d.damageCodes || "";
+      this._codesSnap = this._codes();
       // Expand all plans by default
       const expanded = {};
       (d.workPlans || []).forEach((p) => {
@@ -373,37 +374,62 @@ export default class WorkOrderDetail extends LightningElement {
     this.damageCodes = evt.target.value;
   }
 
+  _codes() {
+    return {
+      causeCodes: this.causeCodes || "",
+      workDelayCodes: this.workDelayCodes || "",
+      damageCodes: this.damageCodes || ""
+    };
+  }
+
+  /**
+   * Sends only the new note line + codes that changed. The server prepends the
+   * note to the notes as they are in the DB now, so notes added on another kiosk
+   * since this page loaded are kept (and shown after save).
+   */
   async handleSaveNotes() {
+    const req = { workOrderId: this.workOrderId };
+    const text = (this.newNoteText || "").trim();
+    if (text) {
+      const today = new Date();
+      const dd = String(today.getDate()).padStart(2, "0");
+      const mm = String(today.getMonth() + 1).padStart(2, "0");
+      const yy = String(today.getFullYear()).slice(-2);
+      req.newNoteEntry = `[${this.workerInitials} ${dd}/${mm}/${yy}]: ${text}`;
+    }
+    const cur = this._codes();
+    const snap = this._codesSnap || {};
+    Object.keys(cur).forEach((k) => {
+      if (cur[k] !== (snap[k] || "")) req[k] = cur[k];
+    });
+    if (Object.keys(req).length === 1) {
+      this._showFeedback("Nothing to save.", false);
+      return;
+    }
     this.isSaving = true;
     try {
-      let combinedNotes = this.existingNotes;
-      if (this.newNoteText.trim()) {
-        const today = new Date();
-        const dd = String(today.getDate()).padStart(2, "0");
-        const mm = String(today.getMonth() + 1).padStart(2, "0");
-        const yy = String(today.getFullYear()).slice(-2);
-        const entry = `[${this.workerInitials} ${dd}/${mm}/${yy}]: ${this.newNoteText.trim()}`;
-        combinedNotes = this.existingNotes
-          ? `${entry}\n${this.existingNotes}`
-          : entry;
-      }
-      await saveWorkOrderNotes({
-        token: this.sessionToken,
-        reqJson: JSON.stringify({
-          workOrderId: this.workOrderId,
-          supervisorNotes: combinedNotes,
-          causeCodes: this.causeCodes,
-          workDelayCodes: this.workDelayCodes,
-          damageCodes: this.damageCodes
+      const saved = JSON.parse(
+        await saveWorkOrderNotes({
+          token: this.sessionToken,
+          reqJson: JSON.stringify(req)
         })
-      });
-      this.existingNotes = combinedNotes;
+      );
+      this.existingNotes = saved.supervisorNotes || "";
+      this.causeCodes = saved.causeCodes || "";
+      this.workDelayCodes = saved.workDelayCodes || "";
+      this.damageCodes = saved.damageCodes || "";
+      this._codesSnap = this._codes();
       this.newNoteText = "";
       this._showFeedback("Saved successfully.", false);
     } catch (e) {
       const msg = e.body?.message || "";
       if (msg.includes("SESSION_EXPIRED")) {
         this._showFeedback("Session expired. Please sign in again.", true);
+      } else if (msg.includes("NOT_ALLOWED")) {
+        this._showFeedback(
+          "This work order belongs to another territory.",
+          true
+        );
       } else {
         this._showFeedback("Save failed. Try again.", true);
       }
@@ -488,7 +514,15 @@ export default class WorkOrderDetail extends LightningElement {
       ...this.detail,
       workPlans: this.detail.workPlans.map((p) => ({
         ...p,
-        steps: p.steps.map((s) => (s.id === stepId ? { ...s, status } : s))
+        steps: p.steps.map((s) => {
+          if (s.id !== stepId) return s;
+          // mirror the server: Recorded_By__c set on completion, cleared otherwise
+          let recordedByName = null;
+          if (status === "Completed")
+            recordedByName =
+              s.status === "Completed" ? s.recordedByName : this.workerName;
+          return { ...s, status, recordedByName };
+        })
       }))
     };
   }

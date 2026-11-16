@@ -1,6 +1,6 @@
 import { LightningElement, api } from "lwc";
 
-const VERSION = "v3.14";
+const VERSION = "v3.18";
 
 export default class KioskSidebar extends LightningElement {
   version = VERSION;
@@ -16,10 +16,6 @@ export default class KioskSidebar extends LightningElement {
   get isExpanded() {
     return !this.sidebarCollapsed && !this.isPortrait;
   }
-  get toggleIcon() {
-    return this.isExpanded ? "◀" : "▶";
-  }
-
   get sidebarClass() {
     let cls = "kiosk-sidebar";
     if (!this.isExpanded) cls += " collapsed";
@@ -65,8 +61,8 @@ export default class KioskSidebar extends LightningElement {
     this.dispatchEvent(new CustomEvent("theme"));
   }
 
-  get themeIcon() {
-    return this.theme === "light" ? "🌙" : "☀";
+  get isLight() {
+    return this.theme === "light";
   }
   get themeLabel() {
     return this.theme === "light" ? "Dark Mode" : "Light Mode";

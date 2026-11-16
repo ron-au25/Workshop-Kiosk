@@ -664,3 +664,16 @@ button {
   border: 1px solid var(--wp-bd);
   margin-bottom: 12px;
 }
+
+/* raised rows open the shared task editor */
+.op-tap {
+  width: 100%;
+  border: 1px solid transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.op-tap:active {
+  border-color: var(--wp-ac2);
+}

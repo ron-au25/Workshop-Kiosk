@@ -861,7 +861,7 @@
                       <button
                         class="k-btn k-btn--primary"
                         onclick={handleMeasureSave}
-                        disabled={isSavingMeasure}
+                        disabled={measureSaveDisabled}
                       >
                         {measureSaveLabel}
                       </button>
@@ -924,6 +924,11 @@
                                 <span class="point-date"
                                   >🕓 {pt.formattedDate}</span
                                 >
+                                <template lwc:if={pt.recordedByName}>
+                                  <span class="point-by"
+                                    >Recorded by {pt.recordedByName}</span
+                                  >
+                                </template>
                                 <template lwc:if={pt.showDefect}>
                                   <span class="point-defect"
                                     >📍 {pt.defectLocation}</span
@@ -1100,6 +1105,11 @@
                                 >
                                 <div class="step-body">
                                   <span class="step-name">{step.name}</span>
+                                  <template lwc:if={step.recordedByName}>
+                                    <span class="step-by"
+                                      >Recorded by {step.recordedByName}</span
+                                    >
+                                  </template>
                                   <template lwc:if={step.description}>
                                     <span class="step-desc"
                                       >{step.description}</span
@@ -1317,16 +1327,23 @@
               <template lwc:if={isRaisedTab}>
                 <template lwc:if={hasRaised}>
                   <template for:each={raisedRows} for:item="t">
-                    <div key={t.id} class="task-card">
-                      <div class="task-card-header">
+                    <button
+                      key={t.id}
+                      class="task-card task-card--tap"
+                      data-task-id={t.id}
+                      onclick={handleEditTask}
+                      title="Edit task"
+                    >
+                      <span class="task-card-header">
                         <span class="task-num">{t.woNumber}</span>
                         <span class={t.statusClass}>{t.status}</span>
-                      </div>
-                      <div class="task-subject">{t.subject}</div>
+                        <span class="task-edit-hint">✎ Edit</span>
+                      </span>
+                      <span class="task-subject">{t.subject}</span>
                       <template lwc:if={t.workTypeName}>
                         <span class="wt-chip">{t.workTypeName}</span>
                       </template>
-                    </div>
+                    </button>
                   </template>
                 </template>
                 <template lwc:else>
@@ -1347,7 +1364,17 @@
           </div>
         </template>
 
-        <!-- Task form (PM02 create/edit) -->
+        <!-- Task edit (PM02 + raised): shared one-Save drawer -->
+        <template lwc:if={editTask}>
+          <c-kiosk-task-editor
+            session-token={sessionToken}
+            task={editTask}
+            onsaved={handleTaskEditorSaved}
+            onclose={handleTaskEditorClose}
+          ></c-kiosk-task-editor>
+        </template>
+
+        <!-- Task form (PM02 create) -->
         <template lwc:if={showTaskForm}>
           <c-kiosk-drawer heading={taskDrawerTitle} onclose={handleTaskCancel}>
             <div class="form-group">

@@ -37,6 +37,8 @@ export default class WorkExecution extends LightningElement {
   // Form state
   @track showForm = false;
   @track isSaving = false;
+  _snap = null;
+  _syncTa = false;
   @track saveFeedback = "";
   @track saveFeedbackIsError = false;
 
@@ -176,8 +178,10 @@ export default class WorkExecution extends LightningElement {
     this.editMeasureValue =
       point.measureValue != null ? String(point.measureValue) : "";
     this.editMeasureValueType = point.measureValueType || "Temperature";
+    this._snap = this._formFields(); // diff base: Save sends only changed keys
     this.saveFeedback = "";
     this.showForm = true;
+    this._syncTa = true; // textareas don't repaint a JS-set value (see CLAUDE.md)
   }
 
   async handleMarkOk(evt) {
@@ -185,16 +189,9 @@ export default class WorkExecution extends LightningElement {
     const point = this.measurePoints.find((p) => p.id === pointId);
     if (!point) return;
     try {
-      const req = {
-        id: point.id,
-        componentName: point.componentName,
-        measureType: "OK",
-        comments: point.comments,
-        reviewNotes: point.reviewNotes,
-        measureValue: null,
-        measureValueType: null,
-        workOrderId: this.workOrderId
-      };
+      // patch: only the outcome (server writes only sent keys, so the
+      // reading, value type and defect location are kept)
+      const req = { id: point.id, measureType: "OK" };
       const saved = await saveMeasurePoint({
         token: this.sessionToken,
         reqJson: JSON.stringify(req)
@@ -213,22 +210,16 @@ export default class WorkExecution extends LightningElement {
       this._showFeedback("Component Name is required.", true);
       return;
     }
+    const changes = this._changes();
+    if (this.editId && !Object.keys(changes).length) {
+      this.showForm = false; // nothing changed
+      return;
+    }
     this.isSaving = true;
     try {
-      const req = {
-        id: this.editId || null,
-        componentName: this.editComponentName,
-        measureType: this.editMeasureType,
-        comments: this.editComments,
-        reviewNotes: this.editReviewNotes,
-        measureValue:
-          this.editMeasureType === "Measure" && this.editMeasureValue !== ""
-            ? parseFloat(this.editMeasureValue)
-            : null,
-        measureValueType:
-          this.editMeasureType === "Measure" ? this.editMeasureValueType : null,
-        workOrderId: this.workOrderId
-      };
+      const req = this.editId
+        ? { id: this.editId, ...changes }
+        : { id: null, ...this._formFields(), workOrderId: this.workOrderId };
       const saved = await saveMeasurePoint({
         token: this.sessionToken,
         reqJson: JSON.stringify(req)
@@ -251,6 +242,46 @@ export default class WorkExecution extends LightningElement {
       }
     } finally {
       this.isSaving = false;
+    }
+  }
+
+  _formFields() {
+    const isMeasure = this.editMeasureType === "Measure";
+    return {
+      componentName: (this.editComponentName || "").trim(),
+      measureType: this.editMeasureType,
+      comments: this.editComments || null,
+      reviewNotes: this.editReviewNotes || null,
+      measureValue:
+        isMeasure && this.editMeasureValue !== ""
+          ? parseFloat(this.editMeasureValue)
+          : null,
+      measureValueType: isMeasure ? this.editMeasureValueType : null
+    };
+  }
+
+  _changes() {
+    const now = this._formFields();
+    if (!this.editId || !this._snap) return now;
+    const out = {};
+    Object.keys(now).forEach((k) => {
+      if (now[k] !== this._snap[k]) out[k] = now[k];
+    });
+    return out;
+  }
+
+  get saveDisabled() {
+    if (this.isSaving) return true;
+    return !!this.editId && !Object.keys(this._changes()).length;
+  }
+
+  renderedCallback() {
+    if (this._syncTa && this.showForm) {
+      this._syncTa = false;
+      const c = this.template.querySelector('[data-id="editComments"]');
+      const n = this.template.querySelector('[data-id="editReviewNotes"]');
+      if (c) c.value = this.editComments;
+      if (n) n.value = this.editReviewNotes;
     }
   }
 

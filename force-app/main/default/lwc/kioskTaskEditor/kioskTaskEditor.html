@@ -1,0 +1,188 @@
+<template>
+  <!-- one Save sends only the changed fields -->
+  <c-kiosk-drawer
+    heading={heading}
+    subheading={sub}
+    size="lg"
+    onclose={handleClose}
+  >
+    <template lwc:if={showLinks}>
+      <div class="links">
+        <template lwc:if={hasWorkpackLink}>
+          <button
+            class="k-btn k-btn--nav-ghost k-btn--sm"
+            onclick={handleOpenWorkpack}
+          >
+            Open workpack
+          </button>
+        </template>
+        <button
+          class="k-btn k-btn--nav-ghost k-btn--sm"
+          onclick={handleOpenTask}
+        >
+          Open this work order
+        </button>
+      </div>
+    </template>
+
+    <div class="form-group">
+      <label class="form-label">Subject</label>
+      <input
+        class="form-input"
+        data-field="subject"
+        value={draft.subject}
+        oninput={handleField}
+        onkeydown={handleInputKeydown}
+      />
+    </div>
+    <div class="form-row-2">
+      <div class="form-group">
+        <label class="form-label">Status</label>
+        <select
+          class="form-select"
+          data-field="status"
+          onchange={handleField}
+          onkeydown={handleInputKeydown}
+        >
+          <template for:each={statusOptions} for:item="o">
+            <option key={o.value} value={o.value} selected={o.selected}>
+              {o.label}
+            </option>
+          </template>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Priority</label>
+        <select
+          class="form-select"
+          data-field="priority"
+          onchange={handleField}
+          onkeydown={handleInputKeydown}
+        >
+          <template for:each={priorityOptions} for:item="o">
+            <option key={o.value} value={o.value} selected={o.selected}>
+              {o.label}
+            </option>
+          </template>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Description</label>
+      <textarea
+        class="form-textarea"
+        rows="3"
+        data-field="description"
+        oninput={handleField}
+        onkeydown={handleInputKeydown}
+      ></textarea>
+    </div>
+    <div class="form-row-2">
+      <div class="form-group">
+        <label class="form-label">Cause code</label>
+        <select
+          class="form-select"
+          data-field="causeCodes"
+          onchange={handleField}
+          onkeydown={handleInputKeydown}
+        >
+          <template for:each={causeOptions} for:item="o">
+            <option key={o.value} value={o.value} selected={o.selected}>
+              {o.label}
+            </option>
+          </template>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Delay code</label>
+        <select
+          class="form-select"
+          data-field="workDelayCodes"
+          onchange={handleField}
+          onkeydown={handleInputKeydown}
+        >
+          <template for:each={delayOptions} for:item="o">
+            <option key={o.value} value={o.value} selected={o.selected}>
+              {o.label}
+            </option>
+          </template>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Component</label>
+      <input
+        class="form-input"
+        data-field="component"
+        value={draft.component}
+        oninput={handleField}
+        onkeydown={handleInputKeydown}
+      />
+    </div>
+    <div class="form-row-2">
+      <div class="form-group">
+        <label class="form-label">Start date</label>
+        <input
+          class="form-input"
+          type="datetime-local"
+          data-field="startLocal"
+          value={draft.startLocal}
+          onchange={handleField}
+          onkeydown={handleInputKeydown}
+        />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Duration (hours)</label>
+        <input
+          class="form-input"
+          type="number"
+          min="0"
+          step="0.25"
+          inputmode="decimal"
+          data-field="durationHours"
+          value={draft.durationHours}
+          oninput={handleField}
+          onkeydown={handleInputKeydown}
+        />
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Comments</label>
+      <textarea
+        class="form-textarea"
+        rows="3"
+        data-field="comments"
+        oninput={handleField}
+        onkeydown={handleInputKeydown}
+      ></textarea>
+    </div>
+
+    <template lwc:if={formError}>
+      <div class="form-error">{formError}</div>
+    </template>
+
+    <div slot="footer" class="k-drawer-actions">
+      <template lwc:if={confirmDiscard}>
+        <span class="discard-q">Discard unsaved changes?</span>
+        <button class="k-btn k-btn--secondary" onclick={handleKeepEditing}>
+          Keep editing
+        </button>
+        <button class="k-btn k-btn--danger" onclick={handleDiscard}>
+          Discard
+        </button>
+      </template>
+      <template lwc:else>
+        <button class="k-btn k-btn--secondary" onclick={handleClose}>
+          Cancel
+        </button>
+        <button
+          class="k-btn k-btn--primary"
+          disabled={saveDisabled}
+          onclick={handleSave}
+        >
+          {saveLabel}
+        </button>
+      </template>
+    </div>
+  </c-kiosk-drawer>
+</template>

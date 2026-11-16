@@ -485,6 +485,10 @@ span.ok .type-badge {
   font-size: 12px;
   color: var(--rt-text-dim, #6b7a89);
 }
+.point-by {
+  font-size: 12px;
+  color: var(--rt-text-dim, #6b7a89);
+}
 
 .spinner {
   width: 40px;

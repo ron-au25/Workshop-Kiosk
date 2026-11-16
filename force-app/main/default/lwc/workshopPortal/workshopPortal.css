@@ -84,6 +84,21 @@
   user-select: text;
 }
 
+/* Mouse / trackpad (desktop browser): allow selecting + copying labels and values.
+   Touch screens (iPad) keep user-select:none so long-press doesn't pop the
+   selection / callout menu over the kiosk. Buttons stay unselectable so
+   double-click doesn't highlight their text. */
+@media (hover: hover) and (pointer: fine) {
+  .kiosk-root {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  .kiosk-root button {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
 /* ── App layout ────────────────────────────────────────────────────────── */
 .kiosk-app {
   display: grid;

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Service_Resource__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description
+  >Worker who clocked this time. Set by the kiosk from the session token; Resource_Name__c is display only.</description>
+    <label>Service Resource</label>
+    <referenceTo>ServiceResource</referenceTo>
+    <relationshipLabel>Time Reports</relationshipLabel>
+    <relationshipName>Time_Reports</relationshipName>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>

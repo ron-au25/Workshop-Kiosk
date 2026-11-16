@@ -641,6 +641,11 @@
   font-size: 15px;
   color: var(--rt-text, #f2f5f7);
 }
+.step-by {
+  display: block;
+  color: var(--rt-text-dim, #6b7a89);
+  font-size: 12px;
+}
 .step-desc {
   font-size: 13px;
   color: var(--rt-text-dim, #6b7a89);

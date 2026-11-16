@@ -76,6 +76,7 @@ export default class KioskWorkpack extends LightningElement {
   @track rows = [];
   @track timeRows = [];
   @track raised = [];
+  editTask = null; // raised task open in c-kiosk-task-editor
   @track tile = {};
   @track progress = null;
   @track tab = "notes";
@@ -778,5 +779,22 @@ export default class KioskWorkpack extends LightningElement {
   }
   get hasRaised() {
     return this.raised.length > 0;
+  }
+  handleEditRaised(evt) {
+    this.editTask =
+      this.raised.find((r) => r.id === evt.currentTarget.dataset.id) || null;
+  }
+  handleRaisedSaved(evt) {
+    const fresh = evt.detail?.row;
+    if (!fresh) return;
+    this.raised = this.raised.map((r) => {
+      return r.id === fresh.id ? { ...r, ...fresh } : r;
+    });
+    this.dispatchEvent(
+      new CustomEvent("dataupdate", { bubbles: true, composed: true })
+    );
+  }
+  handleEditorClose() {
+    this.editTask = null;
   }
 }

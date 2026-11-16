@@ -1,0 +1,184 @@
+<template>
+  <template lwc:if={isLoading}>
+    <div class="state">Loading raised work…</div>
+  </template>
+  <template lwc:if={hasError}>
+    <div class="state error">
+      <div>{errorMessage}</div>
+    </div>
+  </template>
+
+  <template lwc:if={showBody}>
+    <!-- KPI strip -->
+    <div class="counts">
+      <template for:each={kpis} for:item="k">
+        <div class="cnt" key={k.key}>
+          <b class={k.cls}>{k.value}</b>
+          <span>{k.label}</span>
+        </div>
+      </template>
+    </div>
+
+    <!-- breakdowns (open tasks) -->
+    <template lwc:if={hasOpen}>
+      <div class="grid g4">
+        <div class="card">
+          <h3>Open by priority</h3>
+          <div class="bars">
+            <template for:each={byPriority} for:item="b">
+              <div class="bar" key={b.key}>
+                <span class="bar-l">{b.label}</span>
+                <span class="bar-t"
+                  ><span class="bar-f" style={b.style}></span
+                ></span>
+                <span class="bar-v">{b.value}</span>
+              </div>
+            </template>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Open by age</h3>
+          <div class="bars">
+            <template for:each={byAge} for:item="b">
+              <div class="bar" key={b.key}>
+                <span class="bar-l">{b.label}</span>
+                <span class="bar-t"
+                  ><span class="bar-f" style={b.style}></span
+                ></span>
+                <span class="bar-v">{b.value}</span>
+              </div>
+            </template>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Top assets</h3>
+          <div class="bars">
+            <template for:each={byAsset} for:item="b">
+              <div class="bar" key={b.key}>
+                <span class="bar-l">{b.label}</span>
+                <span class="bar-t"
+                  ><span class="bar-f" style={b.style}></span
+                ></span>
+                <span class="bar-v">{b.value}</span>
+              </div>
+            </template>
+          </div>
+        </div>
+        <div class="card">
+          <h3>By work type</h3>
+          <div class="bars">
+            <template for:each={byWorkType} for:item="b">
+              <div class="bar" key={b.key}>
+                <span class="bar-l">{b.label}</span>
+                <span class="bar-t"
+                  ><span class="bar-f" style={b.style}></span
+                ></span>
+                <span class="bar-v">{b.value}</span>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <!-- list -->
+    <div class="card row">
+      <div class="filters">
+        <div class="seg">
+          <template for:each={stateFilters} for:item="f">
+            <button
+              key={f.value}
+              class={f.cls}
+              data-value={f.value}
+              onclick={handleState}
+            >
+              {f.label}
+            </button>
+          </template>
+        </div>
+        <div class="fchips">
+          <template for:each={priorityChips} for:item="p">
+            <button
+              key={p.label}
+              class={p.cls}
+              data-value={p.value}
+              onclick={handlePriorityFilter}
+            >
+              {p.label}
+            </button>
+          </template>
+          <button class={mineCls} onclick={handleMine}>Recorded by me</button>
+        </div>
+        <div class="sp"></div>
+        <input
+          class="form-input search"
+          type="search"
+          placeholder="Search number, subject, asset…"
+          value={search}
+          oninput={handleSearch}
+          onkeydown={handleInputKeydown}
+        />
+        <select
+          class="form-select sort"
+          onchange={handleSort}
+          onkeydown={handleInputKeydown}
+        >
+          <template for:each={sortOptions} for:item="s">
+            <option key={s.value} value={s.value} selected={s.selected}>
+              {s.label}
+            </option>
+          </template>
+        </select>
+      </div>
+      <div class="list-h">
+        <span>{countLabel}</span>
+        <template lwc:if={truncated}>
+          <span class="note">Showing the newest 500 only</span>
+        </template>
+      </div>
+
+      <template lwc:if={hasRows}>
+        <div class="list">
+          <template for:each={filtered} for:item="r">
+            <button
+              key={r.id}
+              class="task"
+              data-id={r.id}
+              onclick={handleRowOpen}
+            >
+              <span class="t-main">
+                <span class="t-top">
+                  <span class="wo">{r.woNumber}</span>
+                  <span class="t-asset">{r.assetLabel}</span>
+                  <span class="t-wt">{r.wtLabel}</span>
+                </span>
+                <span class="t-subj">{r.subject}</span>
+                <span class="t-meta">
+                  Workpack {r.workpackNumber} · Recorded by {r.recordedLabel}
+                </span>
+              </span>
+              <span class="t-chips">
+                <span class={r.statusCls}>{r.status}</span>
+                <span class={r.prioCls}>{r.priority}</span>
+                <span class={r.ageCls}>{r.ageLabel}</span>
+              </span>
+            </button>
+          </template>
+        </div>
+      </template>
+      <template lwc:else>
+        <div class="empty">No raised tasks match these filters.</div>
+      </template>
+    </div>
+  </template>
+
+  <template lwc:if={editTask}>
+    <c-kiosk-task-editor
+      session-token={sessionToken}
+      task={editTask}
+      show-links
+      onsaved={handleTaskSaved}
+      onclose={handleEditorClose}
+    ></c-kiosk-task-editor>
+  </template>
+</template>

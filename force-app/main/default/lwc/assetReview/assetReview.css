@@ -734,6 +734,10 @@ span.ok .type-badge {
   font-size: 12px;
   color: var(--rt-text-dim, #6b7a89);
 }
+.point-by {
+  font-size: 12px;
+  color: var(--rt-text-dim, #6b7a89);
+}
 
 /* ─── Task cards ─────────────────────────────────────────────────────────── */
 .task-card {
@@ -1092,6 +1096,11 @@ span.ok .type-badge {
 .step-name {
   color: var(--rt-text, #f2f5f7);
   font-size: 14px;
+}
+.step-by {
+  display: block;
+  color: var(--rt-text-dim, #6b7a89);
+  font-size: 12px;
 }
 .step-desc {
   color: var(--rt-text-muted, #a6b2bd);
@@ -2580,4 +2589,22 @@ span.ok .type-badge {
 }
 .aw-tab-s {
   max-width: 130px;
+}
+
+/* raised task cards open the shared task editor */
+.task-card--tap {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  margin-bottom: 10px;
+}
+.task-card--tap:active {
+  border-color: var(--rt-accent-2, #2e8fe6);
+}
+.task-edit-hint {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--rt-text-dim, #6b7a89);
 }

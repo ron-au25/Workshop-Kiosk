@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Recorded_By__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description
+  >Kiosk worker (ServiceResource) who raised this task. Set by KioskController.createAssetTask.</description>
+    <externalId>false</externalId>
+    <inlineHelpText
+  >Kiosk worker who did this. Stamped by the kiosk from the signed-in worker's session.</inlineHelpText>
+    <label>Recorded By</label>
+    <referenceTo>ServiceResource</referenceTo>
+    <relationshipLabel>Recorded Work Orders</relationshipLabel>
+    <relationshipName>Recorded_Work_Orders</relationshipName>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>

@@ -249,6 +249,11 @@
                                 >
                                 <div class="step-body">
                                   <span class="step-name">{step.name}</span>
+                                  <template lwc:if={step.recordedByName}>
+                                    <span class="step-by"
+                                      >Recorded by {step.recordedByName}</span
+                                    >
+                                  </template>
                                   <template lwc:if={step.description}>
                                     <span class="step-desc"
                                       >{step.description}</span
@@ -487,6 +492,11 @@
                                 >
                                 <div class="step-body">
                                   <span class="step-name">{step.name}</span>
+                                  <template lwc:if={step.recordedByName}>
+                                    <span class="step-by"
+                                      >Recorded by {step.recordedByName}</span
+                                    >
+                                  </template>
                                   <template lwc:if={step.description}>
                                     <span class="step-desc"
                                       >{step.description}</span

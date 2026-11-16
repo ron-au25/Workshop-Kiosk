@@ -1,274 +1,958 @@
 <template>
-  <div class="dashboard-wrapper">
-    <div class="dashboard-topbar">
-      <h2 class="dashboard-title">Workshop Dashboard</h2>
-      <div class="topbar-actions">
-        <template lwc:if={isSupervisor}>
+  <div class="dash">
+    <!-- ───────── header ───────── -->
+    <div class="top">
+      <h1 class="title">Dashboard</h1>
+      <div class="seg" role="tablist">
+        <template for:each={tabs} for:item="t">
           <button
-            class="k-btn k-btn--primary"
-            onclick={handleGenerateDemo}
-            disabled={generatingDemo}
+            key={t.value}
+            class={t.cls}
+            data-tab={t.value}
+            onclick={handleTab}
+            role="tab"
           >
-            <span class={genDemoIconClass}>⚙</span>
-            {genDemoLabel}
+            {t.label}
           </button>
         </template>
-        <button
-          class="k-btn k-btn--secondary"
-          onclick={handleRefresh}
-          aria-label="Refresh dashboard"
-          disabled={isLoading}
-        >
-          <span class={refreshIconClass}>↻</span>
-          Refresh
-        </button>
       </div>
-    </div>
-    <template lwc:if={demoFeedback}>
-      <p class={demoFeedbackClass}>{demoFeedback}</p>
-    </template>
-
-    <!-- Date filter bar -->
-    <div class="date-bar">
-      <div class="preset-group">
-        <template for:each={datePresets} for:item="p">
+      <div class="sp"></div>
+      <div class="seg">
+        <template for:each={periods} for:item="p">
           <button
             key={p.value}
             class={p.cls}
-            data-preset={p.value}
-            onclick={handlePresetSelect}
+            data-period={p.value}
+            onclick={handlePeriod}
           >
             {p.label}
           </button>
         </template>
       </div>
-      <template lwc:if={showCustomPicker}>
-        <div class="custom-dates">
-          <input
-            type="date"
-            class="date-input"
-            value={dateFrom}
-            onchange={handleDateFromChange}
-            onkeydown={handleInputKeydown}
-          />
-          <span class="date-sep">–</span>
-          <input
-            type="date"
-            class="date-input"
-            value={dateTo}
-            onchange={handleDateToChange}
-            onkeydown={handleInputKeydown}
-          />
-        </div>
-      </template>
+      <button class="k-btn k-btn--secondary" onclick={handleRefresh}>
+        {refreshLabel}
+      </button>
     </div>
-
-    <template lwc:if={isLoading}>
-      <div class="dashboard-loading">
-        <div class="spinner"></div>
-        <p>Loading dashboard…</p>
-      </div>
+    <template lwc:if={rangeLabel}>
+      <div class="range">{rangeLabel}</div>
     </template>
 
-    <template lwc:elseif={hasError}>
-      <div class="dashboard-error">
-        <span>⚠</span>
-        <p>{errorMessage}</p>
-        <button class="k-btn k-btn--secondary" onclick={loadMetrics}>
+    <template lwc:if={isLoading}>
+      <div class="state">Loading dashboard…</div>
+    </template>
+    <template lwc:if={hasError}>
+      <div class="state error">
+        <div>{errorMessage}</div>
+        <button class="k-btn k-btn--secondary" onclick={handleRefresh}>
           Retry
         </button>
       </div>
     </template>
 
-    <template lwc:else>
-      <!-- Stat cards row -->
-      <div class="stat-cards">
-        <div class="stat-card open">
-          <div class="stat-icon">📋</div>
-          <div class="stat-body">
-            <span class="stat-value">{metrics.openCount}</span>
-            <span class="stat-label">Open</span>
-          </div>
-        </div>
-        <div class="stat-card inprogress">
-          <div class="stat-icon">⚡</div>
-          <div class="stat-body">
-            <span class="stat-value">{metrics.inProgressCount}</span>
-            <span class="stat-label">In Progress</span>
-          </div>
-        </div>
-        <div class="stat-card critical">
-          <div class="stat-icon">🚨</div>
-          <div class="stat-body">
-            <span class="stat-value">{metrics.criticalCount}</span>
-            <span class="stat-label">Critical</span>
-          </div>
-        </div>
-        <div class="stat-card planned">
-          <div class="stat-icon">⏱</div>
-          <div class="stat-body">
-            <span class="stat-value">{plannedHoursDisplay}</span>
-            <span class="stat-label">Planned Hours</span>
-          </div>
-        </div>
-        <div class="stat-card actual">
-          <div class="stat-icon">🕐</div>
-          <div class="stat-body">
-            <span class="stat-value"
-              >{actualHoursDisplay}
-              <template lwc:if={hoursVarianceDisplay}>
-                <span class={hoursVarianceClass}>{hoursVarianceDisplay}</span>
-              </template>
-            </span>
-            <span class="stat-label">Actual Hours</span>
-          </div>
-        </div>
-      </div>
+    <!-- ═════════════ RAISED ═════════════ -->
+    <template lwc:if={isRaised}>
+      <c-kiosk-raised-work
+        session-token={sessionToken}
+        range={raisedRange}
+      ></c-kiosk-raised-work>
+    </template>
 
-      <!-- Middle section: donut + critical jobs -->
-      <div class="dashboard-mid">
-        <!-- Work type donut -->
-        <div class="card donut-card">
-          <h3 class="card-title">Work Types</h3>
-          <template lwc:if={hasWorkTypes}>
-            <div class="donut-wrapper">
-              <svg
-                viewBox="0 0 200 200"
-                class="donut-svg"
-                aria-label="Work type breakdown donut chart"
-              >
-                <template for:each={donutSegments} for:item="seg">
+    <!-- ═════════════ MY VIEW ═════════════ -->
+    <template lwc:if={showMe}>
+      <section>
+        <div class="counts">
+          <template for:each={meCounts} for:item="c">
+            <div key={c.key} class="cnt">
+              <b class={c.cls}>{c.value}</b>
+              <span>{c.label}</span>
+            </div>
+          </template>
+        </div>
+
+        <div class="grid g-hero">
+          <!-- utilisation ring -->
+          <div class="card">
+            <h3>My time</h3>
+            <div class="sub">Clocked vs available · split by workpack</div>
+            <div class="ring-row">
+              <svg width="190" height="190" viewBox="0 0 190 190">
+                <circle cx="95" cy="95" r="76" class="ring-track" />
+                <template for:each={util.segs} for:item="s">
                   <circle
-                    key={seg.key}
-                    class="donut-segment"
-                    cx="100"
-                    cy="100"
-                    r="70"
-                    fill="transparent"
-                    stroke={seg.color}
-                    stroke-width="36"
-                    stroke-dasharray={seg.dash}
-                    stroke-dashoffset={seg.offset}
-                    transform="rotate(-90 100 100)"
-                  ></circle>
+                    key={s.key}
+                    cx="95"
+                    cy="95"
+                    r="76"
+                    fill="none"
+                    stroke={s.stroke}
+                    stroke-width="18"
+                    stroke-dasharray={s.dash}
+                    stroke-dashoffset={s.offset}
+                    transform="rotate(-90 95 95)"
+                  >
+                    <title>{s.title}</title>
+                  </circle>
                 </template>
-                <circle
-                  cx="100"
-                  cy="100"
-                  r="52"
-                  fill="var(--rt-surface, #131A22)"
-                ></circle>
-                <text
-                  x="100"
-                  y="96"
-                  text-anchor="middle"
-                  class="donut-centre-value"
-                >
-                  {totalWorkOrders}
+                <text x="95" y="93" text-anchor="middle" class="ring-big">
+                  {util.pctText}
                 </text>
-                <text
-                  x="100"
-                  y="116"
-                  text-anchor="middle"
-                  class="donut-centre-label"
-                >
-                  Total
+                <text x="95" y="114" text-anchor="middle" class="t-mu s12">
+                  utilisation
                 </text>
               </svg>
-              <ul class="donut-legend">
-                <template for:each={donutSegments} for:item="seg">
-                  <li key={seg.key} class="legend-item">
-                    <span class="legend-dot" style={seg.dotStyle}></span>
-                    <span class="legend-label">{seg.label}</span>
-                    <span class="legend-count">{seg.count}</span>
-                  </li>
-                </template>
-              </ul>
+              <div class="ring-side">
+                <div class="big">{util.clocked}<span class="unit">h</span></div>
+                <div class="t-sm">of {util.available} h available</div>
+                <div class="legend col">
+                  <template for:each={myWorkpacks} for:item="w">
+                    <span key={w.key}>
+                      <i style={w.dotStyle}></i>{w.number} ·
+                      <b>{w.hoursText} h</b>
+                    </span>
+                  </template>
+                </div>
+              </div>
             </div>
-          </template>
-          <template lwc:else>
-            <div class="empty-state">No work orders for this period</div>
-          </template>
-        </div>
+          </div>
 
-        <!-- Critical jobs -->
-        <div class="card critical-card">
-          <h3 class="card-title">🚨 Critical Jobs</h3>
-          <template lwc:if={hasCriticalJobs}>
-            <ul class="critical-list">
-              <template for:each={metrics.topCriticalJobs} for:item="job">
-                <li key={job.woNumber} class="critical-item">
-                  <span class={job.statusIcon} title={job.statusTitle}></span>
-                  <span class="critical-label">{job.displayLabel}</span>
-                </li>
-              </template>
-            </ul>
-          </template>
-          <template lwc:else>
-            <div class="empty-state">
-              <span>✅</span>
-              <p>No critical jobs</p>
-            </div>
-          </template>
-        </div>
-      </div>
-
-      <!-- Jobs per day -->
-      <div class="card jobsperday-card">
-        <h3 class="card-title">📊 Jobs per Day</h3>
-        <template lwc:if={hasJobsPerDay}>
-          <svg
-            viewBox={jpdViewBox}
-            class="jpd-svg"
-            preserveAspectRatio="xMidYMid meet"
-            aria-label="Number of jobs scheduled per day"
-          >
-            <template for:each={jpdBars} for:item="bar">
-              <g key={bar.key}>
-                <rect
-                  class="jpd-bar"
-                  x={bar.x}
-                  y={bar.y}
-                  width={bar.w}
-                  height={bar.h}
-                  rx="3"
-                ></rect>
-                <template lwc:if={bar.showCount}>
-                  <text
-                    x={bar.cx}
-                    y={bar.countY}
-                    text-anchor="middle"
-                    class="jpd-count"
-                  >
-                    {bar.count}
-                  </text>
-                </template>
-                <template lwc:if={bar.axisLabel}>
-                  <text
-                    x={bar.cx}
-                    y={bar.labelY}
-                    text-anchor="middle"
-                    class="jpd-axis"
-                  >
-                    {bar.axisLabel}
-                  </text>
-                </template>
-              </g>
+          <!-- live clock -->
+          <div class="card live">
+            <template lwc:if={hasLive}>
+              <h3><span class="pulse"></span>Clocked in</h3>
+              <div class="sub">{liveSub}</div>
+              <div class="clock">{clockText}</div>
+              <div class="t-sm">{liveStarted}</div>
+              <div class="btn-row">
+                <button
+                  class="k-btn k-btn--nav"
+                  data-id={liveRootId}
+                  onclick={handleOpen}
+                >
+                  Resume workpack →
+                </button>
+              </div>
             </template>
-          </svg>
+            <template lwc:else>
+              <h3>Not clocked in</h3>
+              <div class="sub">
+                Clock-in starts automatically when you open a workpack.
+              </div>
+              <div class="clock dimmed">--:--:--</div>
+            </template>
+          </div>
+
+          <!-- efficiency gauge -->
+          <div class="card">
+            <h3>My efficiency</h3>
+            <div class="sub">
+              Est. hours of work orders I completed ÷ hours I clocked
+            </div>
+            <svg viewBox="0 0 240 150" width="100%" height="170">
+              <path
+                d={gauge.bandBad}
+                fill="none"
+                stroke="rgba(232,75,75,.35)"
+                stroke-width="14"
+              ></path>
+              <path
+                d={gauge.bandWarn}
+                fill="none"
+                stroke="rgba(242,180,65,.35)"
+                stroke-width="14"
+              ></path>
+              <path
+                d={gauge.bandOk}
+                fill="none"
+                stroke="rgba(33,192,122,.35)"
+                stroke-width="14"
+              ></path>
+              <template lwc:if={gauge.has}>
+                <path
+                  d={gauge.value}
+                  fill="none"
+                  stroke={gauge.valueStroke}
+                  stroke-width="14"
+                ></path>
+              </template>
+              <text x="120" y="102" text-anchor="middle" class="gauge-big">
+                {gauge.text}
+              </text>
+              <text
+                x="120"
+                y="126"
+                text-anchor="middle"
+                class={gauge.verdictCls}
+              >
+                {gauge.verdict}
+              </text>
+              <text x="22" y="140" class="t-mu s12">50%</text>
+              <text x="120" y="22" text-anchor="middle" class="t-mu s12">
+                100%
+              </text>
+              <text x="218" y="140" text-anchor="end" class="t-mu s12">
+                150%
+              </text>
+            </svg>
+          </div>
+        </div>
+
+        <div class="grid g4 row">
+          <template for:each={meKpis} for:item="k">
+            <div key={k.key} class="card kpi">
+              <div class="lbl">{k.label}</div>
+              <div>
+                <span class="big">{k.value}</span>
+                <span class={k.deltaCls}>{k.delta}</span>
+              </div>
+              <div class="t-sm">{k.extra}&nbsp;</div>
+              <svg class="spark" viewBox={k.viewBox} preserveAspectRatio="none">
+                <path d={k.area} class="spark-area"></path>
+                <path
+                  d={k.line}
+                  class="spark-line"
+                  vector-effect="non-scaling-stroke"
+                ></path>
+                <circle cx={k.cx} cy={k.cy} r="4" class="spark-dot"></circle>
+              </svg>
+            </div>
+          </template>
+        </div>
+
+        <div class="grid g2 row">
+          <div class="card">
+            <h3>My week by day</h3>
+            <div class="sub">
+              Clocked hours · tick = available hours that day · amber = over
+            </div>
+            <svg viewBox={weekChart.viewBox} width="100%">
+              <template for:each={weekChart.grid} for:item="g">
+                <g key={g.key}>
+                  <line
+                    x1="36"
+                    x2={weekChart.plotRight}
+                    y1={g.y}
+                    y2={g.y}
+                    class="gl"
+                  ></line>
+                  <text x="28" y={g.ty} text-anchor="end" class="t-dim s11">
+                    {g.label}
+                  </text>
+                </g>
+              </template>
+              <template for:each={weekChart.bars} for:item="b">
+                <g key={b.key}>
+                  <rect
+                    x={b.x}
+                    y={b.y}
+                    width={b.w}
+                    height={b.h}
+                    rx="4"
+                    fill={b.fill}
+                  >
+                    <title>{b.title}</title>
+                  </rect>
+                  <text
+                    x={b.vx}
+                    y={b.vy}
+                    text-anchor="middle"
+                    class="t-tx s12 bold"
+                  >
+                    {b.value}
+                  </text>
+                  <text x={b.lx} y={b.ly} text-anchor="middle" class="t-mu s12">
+                    {b.label}
+                  </text>
+                </g>
+              </template>
+              <template for:each={weekChart.ticks} for:item="t">
+                <line
+                  key={t.key}
+                  x1={t.x1}
+                  x2={t.x2}
+                  y1={t.y}
+                  y2={t.y}
+                  class="cap-tick"
+                ></line>
+              </template>
+            </svg>
+          </div>
+          <div class="card">
+            <h3>Efficiency · last 8 weeks</h3>
+            <div class="sub">100% = finished on estimate</div>
+            <template lwc:if={effChart.empty}>
+              <div class="empty">No completed work in the last 8 weeks.</div>
+            </template>
+            <template lwc:else>
+              <svg viewBox={effChart.viewBox} width="100%">
+                <template for:each={effChart.grid} for:item="g">
+                  <g key={g.key}>
+                    <line
+                      x1="36"
+                      x2={effChart.plotRight}
+                      y1={g.y}
+                      y2={g.y}
+                      class="gl"
+                    ></line>
+                    <text x="28" y={g.ty} text-anchor="end" class="t-dim s11">
+                      {g.label}
+                    </text>
+                  </g>
+                </template>
+                <template lwc:if={effChart.hasRef}>
+                  <line
+                    x1="36"
+                    x2={effChart.plotRight}
+                    y1={effChart.refY}
+                    y2={effChart.refY}
+                    class="ref"
+                  ></line>
+                  <text
+                    x={effChart.plotRight}
+                    y={effChart.refY}
+                    dy="-6"
+                    text-anchor="end"
+                    class="t-mu s11"
+                  >
+                    {effChart.refLabel}
+                  </text>
+                </template>
+                <path
+                  d={effChart.path}
+                  fill="none"
+                  stroke={effChart.color}
+                  stroke-width="2"
+                ></path>
+                <template for:each={effChart.dots} for:item="d">
+                  <circle
+                    key={d.key}
+                    cx={d.cx}
+                    cy={d.cy}
+                    r="5"
+                    fill={effChart.color}
+                    class="dot"
+                  >
+                    <title>{d.title}</title>
+                  </circle>
+                </template>
+                <template for:each={effChart.labels} for:item="l">
+                  <text
+                    key={l.key}
+                    x={l.x}
+                    y={l.y}
+                    text-anchor="middle"
+                    class="t-mu s11"
+                  >
+                    {l.text}
+                  </text>
+                </template>
+              </svg>
+            </template>
+          </div>
+        </div>
+
+        <div class="grid g2e row">
+          <div class="card">
+            <h3>My workpacks</h3>
+            <div class="sub">
+              Every root work order I clocked on this period
+            </div>
+            <template lwc:if={hasMyWorkpacks}>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Workpack</th>
+                    <th>Asset</th>
+                    <th class="n">My hours</th>
+                    <th class="bar-col">vs estimate</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template for:each={myWorkpacks} for:item="w">
+                    <tr key={w.key}>
+                      <td>
+                        <span class="wo"
+                          ><i class="dot-sq" style={w.dotStyle}></i
+                          >{w.number}</span
+                        >
+                        <div class="t-sm">{w.status}</div>
+                      </td>
+                      <td class="muted">{w.asset}</td>
+                      <td class="n"><b>{w.hoursText}</b></td>
+                      <td>
+                        <template lwc:if={w.hasEst}>
+                          <div class="bar">
+                            <span style={w.barStyle}></span>
+                          </div>
+                          <div class="t-sm">est. {w.estText} h</div>
+                        </template>
+                        <template lwc:else>
+                          <span class="t-sm">no estimate</span>
+                        </template>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </template>
+            <template lwc:else>
+              <div class="empty">
+                You haven't clocked on any workpack in this period.
+              </div>
+            </template>
+          </div>
+
+          <div class="card">
+            <h3>My open items</h3>
+            <div class="sub">
+              In progress or past the booked slot, oldest first
+            </div>
+            <template lwc:if={hasMyOpenItems}>
+              <div class="list">
+                <template for:each={myOpenItems} for:item="o">
+                  <div key={o.key} class="item">
+                    <span class={o.chipCls}>{o.chipText}</span>
+                    <div>
+                      <div class="wo">{o.asset}</div>
+                      <div class="t-sm">WO {o.number} · {o.status}</div>
+                    </div>
+                    <button
+                      class="k-btn k-btn--nav k-btn--sm"
+                      data-id={o.id}
+                      onclick={handleOpen}
+                    >
+                      Resume →
+                    </button>
+                  </div>
+                </template>
+              </div>
+            </template>
+            <template lwc:else>
+              <div class="empty">Nothing open. ✓</div>
+            </template>
+          </div>
+        </div>
+      </section>
+    </template>
+
+    <!-- ═════════════ TERRITORY ═════════════ -->
+    <template lwc:if={showTerr}>
+      <section>
+        <div class="card">
+          <h3>Workshop flow</h3>
+          <div class="sub">Root work orders in this territory</div>
+          <div class="flow">
+            <template for:each={flowStages} for:item="s">
+              <div key={s.key} class={s.cls}>
+                <div class="lbl">{s.label}</div>
+                <div class="big">{s.value}</div>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <div class="lbl sect">On the floor now</div>
+        <template lwc:if={hasFloor}>
+          <div class="grid g3">
+            <template for:each={floorCards} for:item="f">
+              <div key={f.key} class="card">
+                <div class="truck">
+                  <svg width="84" height="84" viewBox="0 0 84 84">
+                    <circle
+                      cx={f.ringC}
+                      cy={f.ringC}
+                      r={f.ringR}
+                      class="ring-track thin"
+                    ></circle>
+                    <circle
+                      cx={f.ringC}
+                      cy={f.ringC}
+                      r={f.ringR}
+                      fill="none"
+                      stroke="#3987e5"
+                      stroke-width="8"
+                      stroke-linecap="round"
+                      stroke-dasharray={f.ringDash}
+                      transform="rotate(-90 42 42)"
+                    ></circle>
+                    <text
+                      x="42"
+                      y="47"
+                      text-anchor="middle"
+                      class="t-tx bold s16"
+                    >
+                      {f.pctText}
+                    </text>
+                  </svg>
+                  <div>
+                    <div class="truck-name">{f.asset}</div>
+                    <div class="t-sm">Workpack {f.number}</div>
+                    <span class={f.chipCls}>{f.chipText}</span>
+                  </div>
+                </div>
+                <div class="ageing">
+                  <div class="age-head">
+                    <span class="t-sm">On the floor</span>
+                    <b>{f.daysText} days</b>
+                  </div>
+                  <div class="track">
+                    <div class="fill" style={f.fillStyle}></div>
+                    <div class="tgt" style={f.tgtStyle}></div>
+                  </div>
+                </div>
+                <div class="meta">
+                  <span>👷 <b>{f.crewText}</b></span>
+                  <span>📋 <b>{f.wosText}</b></span>
+                </div>
+                <div class="btn-row">
+                  <button
+                    class="k-btn k-btn--nav k-btn--sm"
+                    data-id={f.id}
+                    onclick={handleOpen}
+                  >
+                    Open →
+                  </button>
+                </div>
+              </div>
+            </template>
+          </div>
         </template>
         <template lwc:else>
-          <div class="empty-state">No jobs scheduled for this period</div>
+          <div class="card">
+            <div class="empty">Nothing on the floor right now.</div>
+          </div>
         </template>
-      </div>
 
-      <!-- Kiosk notes -->
-      <template lwc:if={metrics.kioskNotes}>
-        <div class="card notes-card">
-          <h3 class="card-title">📌 Station Notes</h3>
-          <p class="notes-text">{metrics.kioskNotes}</p>
+        <div class="card row">
+          <h3>Bay board</h3>
+          <div class="sub">
+            Technicians × days · solid = booked · hatched = over capacity ·
+            dashed = free
+          </div>
+          <template lwc:if={bay.has}>
+            <div class="bay-wrap">
+              <div class="bay" style={bay.style}>
+                <template for:each={bay.items} for:item="c">
+                  <div key={c.key} class={c.cls} title={c.title}>
+                    {c.text}<span class="bay-a">{c.label}</span
+                    ><span class="bay-n">{c.hours}</span>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </template>
+          <template lwc:else>
+            <div class="empty">
+              No technicians or bays found for this territory.
+            </div>
+          </template>
         </div>
-      </template>
+
+        <div class="grid g2 row">
+          <div class="card">
+            <h3>Queue load</h3>
+            <div class="sub">
+              Estimated hours booked per day · shaded = capacity
+            </div>
+            <svg viewBox={queueChart.viewBox} width="100%">
+              <template for:each={queueChart.grid} for:item="g">
+                <g key={g.key}>
+                  <line
+                    x1="36"
+                    x2={queueChart.plotRight}
+                    y1={g.y}
+                    y2={g.y}
+                    class="gl"
+                  ></line>
+                  <text x="28" y={g.ty} text-anchor="end" class="t-dim s11">
+                    {g.label}
+                  </text>
+                </g>
+              </template>
+              <template for:each={queueChart.bands} for:item="b">
+                <rect
+                  key={b.key}
+                  x={b.x}
+                  y={b.y}
+                  width={b.w}
+                  height={b.h}
+                  class="cap-band"
+                ></rect>
+              </template>
+              <template for:each={queueChart.bars} for:item="b">
+                <g key={b.key}>
+                  <rect
+                    x={b.x}
+                    y={b.y}
+                    width={b.w}
+                    height={b.h}
+                    rx="4"
+                    fill={b.fill}
+                  >
+                    <title>{b.title}</title>
+                  </rect>
+                  <text x={b.lx} y={b.ly} text-anchor="middle" class="t-mu s11">
+                    {b.label}
+                  </text>
+                </g>
+              </template>
+            </svg>
+            <template lwc:if={hasNextQueued}>
+              <div class="lbl sect-sm">Next up</div>
+              <div class="list">
+                <template for:each={nextQueued} for:item="n">
+                  <div key={n.key} class="item slim">
+                    <span class="chip">{n.when}</span>
+                    <div>
+                      <div class="wo">{n.asset}</div>
+                      <div class="t-sm">WO {n.number}</div>
+                    </div>
+                    <span class="t-sm">{n.est}</span>
+                  </div>
+                </template>
+              </div>
+            </template>
+          </div>
+
+          <div class="card">
+            <h3>Leftovers</h3>
+            <div class="sub">
+              Slot ended, work not complete · {leftoverPadText}
+            </div>
+            <template lwc:if={hasLeftovers}>
+              <div class="list">
+                <template for:each={leftovers} for:item="l">
+                  <div key={l.key} class="item">
+                    <span class={l.chipCls}>{l.chipText}</span>
+                    <div>
+                      <div class="wo">{l.assetName}</div>
+                      <div class="t-sm">{l.detail}</div>
+                      <div class="mini"><span style={l.meterStyle}></span></div>
+                    </div>
+                    <button
+                      class="k-btn k-btn--nav k-btn--sm"
+                      data-id={l.id}
+                      onclick={handleOpen}
+                    >
+                      Open →
+                    </button>
+                  </div>
+                </template>
+              </div>
+            </template>
+            <template lwc:else>
+              <div class="empty">No leftovers in this window. ✓</div>
+            </template>
+          </div>
+        </div>
+
+        <div class="grid g3 row">
+          <div class="card">
+            <h3>Completed per week</h3>
+            <div class="sub">Workpacks closed</div>
+            <svg viewBox={thruChart.viewBox} width="100%">
+              <template for:each={thruChart.grid} for:item="g">
+                <g key={g.key}>
+                  <line
+                    x1="36"
+                    x2={thruChart.plotRight}
+                    y1={g.y}
+                    y2={g.y}
+                    class="gl"
+                  ></line>
+                  <text x="28" y={g.ty} text-anchor="end" class="t-dim s11">
+                    {g.label}
+                  </text>
+                </g>
+              </template>
+              <template for:each={thruChart.bars} for:item="b">
+                <g key={b.key}>
+                  <rect
+                    x={b.x}
+                    y={b.y}
+                    width={b.w}
+                    height={b.h}
+                    rx="4"
+                    fill={b.fill}
+                  >
+                    <title>{b.title}</title>
+                  </rect>
+                  <text
+                    x={b.vx}
+                    y={b.vy}
+                    text-anchor="middle"
+                    class="t-tx s12 bold"
+                  >
+                    {b.value}
+                  </text>
+                  <text x={b.lx} y={b.ly} text-anchor="middle" class="t-mu s11">
+                    {b.label}
+                  </text>
+                </g>
+              </template>
+            </svg>
+          </div>
+
+          <div class="card">
+            <h3>Median days on floor</h3>
+            <div class="sub">First clock-in → completed · dashed = target</div>
+            <template lwc:if={dwellChart.empty}>
+              <div class="empty">
+                No completed workpacks in the last 8 weeks.
+              </div>
+            </template>
+            <template lwc:else>
+              <svg viewBox={dwellChart.viewBox} width="100%">
+                <template for:each={dwellChart.grid} for:item="g">
+                  <g key={g.key}>
+                    <line
+                      x1="36"
+                      x2={dwellChart.plotRight}
+                      y1={g.y}
+                      y2={g.y}
+                      class="gl"
+                    ></line>
+                    <text x="28" y={g.ty} text-anchor="end" class="t-dim s11">
+                      {g.label}
+                    </text>
+                  </g>
+                </template>
+                <line
+                  x1="36"
+                  x2={dwellChart.plotRight}
+                  y1={dwellChart.refY}
+                  y2={dwellChart.refY}
+                  class="ref"
+                ></line>
+                <text
+                  x={dwellChart.plotRight}
+                  y={dwellChart.refY}
+                  dy="-6"
+                  text-anchor="end"
+                  class="t-mu s11"
+                >
+                  {dwellChart.refLabel}
+                </text>
+                <path
+                  d={dwellChart.path}
+                  fill="none"
+                  stroke={dwellChart.color}
+                  stroke-width="2"
+                ></path>
+                <template for:each={dwellChart.dots} for:item="d">
+                  <circle
+                    key={d.key}
+                    cx={d.cx}
+                    cy={d.cy}
+                    r="5"
+                    fill={dwellChart.color}
+                    class="dot"
+                  >
+                    <title>{d.title}</title>
+                  </circle>
+                </template>
+                <template for:each={dwellChart.labels} for:item="l">
+                  <text
+                    key={l.key}
+                    x={l.x}
+                    y={l.y}
+                    text-anchor="middle"
+                    class="t-mu s11"
+                  >
+                    {l.text}
+                  </text>
+                </template>
+              </svg>
+            </template>
+          </div>
+
+          <div class="card">
+            <h3>Findings rate</h3>
+            <div class="sub">Share of measures marked Attention or Scrap</div>
+            <svg viewBox={findChart.viewBox} width="100%">
+              <template for:each={findChart.grid} for:item="g">
+                <g key={g.key}>
+                  <line
+                    x1="36"
+                    x2={findChart.plotRight}
+                    y1={g.y}
+                    y2={g.y}
+                    class="gl"
+                  ></line>
+                  <text x="28" y={g.ty} text-anchor="end" class="t-dim s11">
+                    {g.label}
+                  </text>
+                </g>
+              </template>
+              <template for:each={findChart.bars} for:item="b">
+                <g key={b.key}>
+                  <template lwc:if={b.hasValue}>
+                    <rect
+                      x={b.x}
+                      y={b.y}
+                      width={b.w}
+                      height={b.h}
+                      rx="4"
+                      fill={b.fill}
+                    >
+                      <title>{b.title}</title>
+                    </rect>
+                  </template>
+                  <text x={b.lx} y={b.ly} text-anchor="middle" class="t-mu s11">
+                    {b.label}
+                  </text>
+                </g>
+              </template>
+            </svg>
+            <div class="legend">
+              <span>⚠ Attention <b>{quality.attention}</b></span>
+              <span>✕ Scrap <b>{quality.scrap}</b></span>
+              <span>of <b>{quality.total}</b> measures</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid g2 row">
+          <div class="card">
+            <h3>Plan vs actual by work type</h3>
+            <div class="sub">○ estimated hours · ● clocked hours</div>
+            <template lwc:if={pva.has}>
+              <svg viewBox={pva.viewBox} width="100%">
+                <template for:each={pva.ticks} for:item="t">
+                  <g key={t.key}>
+                    <line x1={t.x} x2={t.x} y1="4" y2={t.y2} class="gl"></line>
+                    <text
+                      x={t.x}
+                      y={t.ty}
+                      text-anchor="middle"
+                      class="t-dim s11"
+                    >
+                      {t.label}
+                    </text>
+                  </g>
+                </template>
+                <template for:each={pva.rows} for:item="r">
+                  <g key={r.key}>
+                    <text x="178" y={r.ty} text-anchor="end" class="t-mu s12">
+                      {r.name}
+                    </text>
+                    <line
+                      x1={r.ex}
+                      x2={r.ax}
+                      y1={r.y}
+                      y2={r.y}
+                      stroke={r.lineStroke}
+                      stroke-width="4"
+                      stroke-linecap="round"
+                      opacity="0.6"
+                    ></line>
+                    <circle cx={r.ex} cy={r.y} r="7" class="pva-est">
+                      <title>{r.eTitle}</title>
+                    </circle>
+                    <circle cx={r.ax} cy={r.y} r="7" class="pva-act">
+                      <title>{r.aTitle}</title>
+                    </circle>
+                    <text x={r.lx} y={r.ty} fill={r.diffFill} class="bold s12">
+                      {r.diffText}
+                    </text>
+                  </g>
+                </template>
+              </svg>
+            </template>
+            <template lwc:else>
+              <div class="empty">
+                No completed work with estimates and clocked time.
+              </div>
+            </template>
+          </div>
+
+          <div class="card">
+            <h3>Delay reasons</h3>
+            <div class="sub">Open and late work orders · Work Delay Codes</div>
+            <template lwc:if={delays.has}>
+              <svg viewBox={delays.viewBox} width="100%">
+                <template for:each={delays.rows} for:item="d">
+                  <g key={d.key}>
+                    <text x="8" y={d.ly} class="t-tx s12">{d.label}</text>
+                    <rect
+                      x="8"
+                      y={d.by}
+                      width={d.w}
+                      height="14"
+                      rx="4"
+                      fill="#d55181"
+                    >
+                      <title>{d.title}</title>
+                    </rect>
+                    <text x={d.vx} y={d.vy} class="t-tx bold s12">
+                      {d.count}
+                    </text>
+                    <text x="412" y={d.vy} text-anchor="end" class="t-dim s11">
+                      {d.cum}
+                    </text>
+                  </g>
+                </template>
+              </svg>
+            </template>
+            <template lwc:else>
+              <div class="empty">No delay codes recorded. ✓</div>
+            </template>
+          </div>
+        </div>
+
+        <div class="grid g2e row">
+          <div class="card">
+            <h3>🔩 Parts blockers</h3>
+            <div class="sub">
+              Next step is parts and required parts not consumed
+            </div>
+            <template lwc:if={hasPartsBlockers}>
+              <div class="list">
+                <template for:each={partsBlockers} for:item="p">
+                  <div key={p.key} class="item">
+                    <span class={p.chipCls}>{p.chipText}</span>
+                    <div>
+                      <div class="wo">{p.assetName}</div>
+                      <div class="t-sm">{p.detail}</div>
+                    </div>
+                    <button
+                      class="k-btn k-btn--nav k-btn--sm"
+                      data-id={p.id}
+                      onclick={handleOpen}
+                    >
+                      Open →
+                    </button>
+                  </div>
+                </template>
+              </div>
+            </template>
+            <template lwc:else>
+              <div class="empty">No parts blocking work. ✓</div>
+            </template>
+          </div>
+
+          <div class="card">
+            <h3>↩ Repeat visits</h3>
+            <div class="sub">Same asset back within 30 days of completion</div>
+            <template lwc:if={hasRepeatVisits}>
+              <div class="big">{repeatCount}</div>
+              <div class="list top-gap">
+                <template for:each={repeatVisits} for:item="r">
+                  <div key={r.key} class="item slim">
+                    <span class="chip warn">{r.gapText}</span>
+                    <div>
+                      <div class="wo">{r.asset}</div>
+                      <div class="t-sm">{r.completed} → {r.returned}</div>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </template>
+            <template lwc:else>
+              <div class="empty">No repeat visits in the last 90 days. ✓</div>
+            </template>
+          </div>
+        </div>
+      </section>
     </template>
   </div>
 </template>

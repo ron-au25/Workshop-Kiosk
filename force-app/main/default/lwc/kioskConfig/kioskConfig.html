@@ -7,7 +7,7 @@
           Org-wide: applies to every kiosk. Supervisor / Admin only.
         </div>
       </div>
-      <div class="actions" if:false={isWorkers}>
+      <div class="actions" if:false={hideActions}>
         <button class="k-btn k-btn--secondary" onclick={handleReset}>
           Reset to defaults
         </button>
@@ -26,16 +26,27 @@
       <nav class="cfg-nav" aria-label="Config sections">
         <template for:each={categories} for:item="cat">
           <div key={cat.name}>
-            <div class="cn-h">{cat.name}</div>
-            <template for:each={cat.items} for:item="it">
-              <button
-                key={it.key}
-                class={it.cls}
-                data-key={it.key}
-                onclick={handleSection}
-              >
-                {it.label}
-              </button>
+            <button
+              class={cat.hdrCls}
+              data-name={cat.name}
+              aria-expanded={cat.open}
+              onclick={handleCategoryToggle}
+            >
+              <span class="cn-ic">{cat.icon}</span>
+              <span class="cn-t">{cat.name}</span>
+              <span class="cn-ct">{cat.count}</span>
+            </button>
+            <template lwc:if={cat.open}>
+              <template for:each={cat.items} for:item="it">
+                <button
+                  key={it.key}
+                  class={it.cls}
+                  data-key={it.key}
+                  onclick={handleSection}
+                >
+                  {it.label}
+                </button>
+              </template>
             </template>
           </div>
         </template>
@@ -45,6 +56,25 @@
         <div class="crumb">{crumb}</div>
         <template lwc:if={isWorkers}>
           <c-kiosk-workers session-token={sessionToken}></c-kiosk-workers>
+        </template>
+        <template lwc:elseif={isDemo}>
+          <section class="sec">
+            <h4>Demo workpack</h4>
+            <div class="sec-sub">
+              Builds a self-contained demo workpack (wagon, wheelsets, measure
+              points, child work orders) in this territory, then opens it.
+            </div>
+            <template lwc:if={demoFeedback}>
+              <div class={demoFeedbackClass}>{demoFeedback}</div>
+            </template>
+            <button
+              class="k-btn k-btn--form"
+              onclick={handleGenerateDemo}
+              disabled={generatingDemo}
+            >
+              {genDemoLabel}
+            </button>
+          </section>
         </template>
         <template lwc:else>
           <template for:each={blocks} for:item="blk">
@@ -140,6 +170,26 @@
                     >
                       {r.mark}
                     </button>
+                    <span>{r.label}<code>{r.code}</code></span>
+                    <span></span>
+                  </div>
+                </template>
+              </template>
+
+              <template lwc:if={blk.isNums}>
+                <template for:each={blk.nums} for:item="r">
+                  <div key={r.key} class="row num-row">
+                    <input
+                      class="num-in"
+                      type="number"
+                      step={r.step}
+                      min={r.min}
+                      value={r.value}
+                      data-key={r.key}
+                      onchange={handleNum}
+                      onkeydown={handleInputKeydown}
+                      aria-label={r.label}
+                    />
                     <span>{r.label}<code>{r.code}</code></span>
                     <span></span>
                   </div>

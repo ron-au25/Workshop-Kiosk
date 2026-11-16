@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Recorded_By__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description
+  >Kiosk worker (ServiceResource) who completed this step. Set when Status becomes Completed, cleared when it moves off Completed.</description>
+    <externalId>false</externalId>
+    <inlineHelpText
+  >Kiosk worker who did this. Stamped by the kiosk from the signed-in worker's session.</inlineHelpText>
+    <label>Recorded By</label>
+    <referenceTo>ServiceResource</referenceTo>
+    <relationshipLabel>Recorded Work Steps</relationshipLabel>
+    <relationshipName>Recorded_Work_Steps</relationshipName>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>

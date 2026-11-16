@@ -475,16 +475,31 @@
         <template lwc:if={hasRaised}>
           <div class="ops">
             <template for:each={raisedList} for:item="r">
-              <div key={r.id} class="op raised">
+              <button
+                key={r.id}
+                class="op raised op-tap"
+                data-id={r.id}
+                onclick={handleEditRaised}
+                title="Edit task"
+              >
                 <span class="n">{r.num}</span>
                 <span>{r.subject}</span>
-                <span class="h">{r.status}</span>
-              </div>
+                <span class="h">{r.status} ✎</span>
+              </button>
             </template>
           </div>
         </template>
         <template lwc:else>
           <div class="empty">No raised tasks.</div>
+        </template>
+        <template lwc:if={editTask}>
+          <c-kiosk-task-editor
+            session-token={sessionToken}
+            task={editTask}
+            show-links
+            onsaved={handleRaisedSaved}
+            onclose={handleEditorClose}
+          ></c-kiosk-task-editor>
         </template>
       </template>
     </div>

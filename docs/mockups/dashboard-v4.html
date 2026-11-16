@@ -1,0 +1,1909 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mock — Kiosk Dashboard v4</title>
+    <style>
+      :root {
+        --bg: #0b0f14;
+        --s1: #131a22;
+        --s2: #1b2530;
+        --s3: #243040;
+        --bd: #2a3744;
+        --tx: #f2f5f7;
+        --mu: #a6b2bd;
+        --dim: #6b7a89;
+        --ac: #e25822;
+        --btn: #a9502d;
+        /* categorical (validated dark, surface #131a22): blue, magenta, violet, aqua */
+        --c1: #3987e5;
+        --c2: #d55181;
+        --c3: #9085e9;
+        --c4: #199e70;
+        /* status — reserved, always with icon/label */
+        --ok: #21c07a;
+        --warn: #f2b441;
+        --bad: #e84b4b;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--tx);
+        font-family:
+          -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI",
+          sans-serif;
+        font-size: 16px;
+        -webkit-font-smoothing: antialiased;
+      }
+      .app {
+        display: grid;
+        grid-template-columns: 240px 1fr;
+        min-height: 100vh;
+      }
+      .side {
+        background: var(--s1);
+        border-right: 1px solid var(--bd);
+        padding: 22px 16px;
+      }
+      .brand {
+        font-weight: 800;
+        font-size: 20px;
+        color: var(--ac);
+        margin: 0 8px 26px;
+      }
+      .nav a {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 13px 14px;
+        border-radius: 10px;
+        color: var(--mu);
+        text-decoration: none;
+        font-size: 16px;
+        margin-bottom: 4px;
+      }
+      .nav a.on {
+        background: var(--s2);
+        color: var(--tx);
+        box-shadow: inset 3px 0 var(--ac);
+      }
+      .who {
+        position: absolute;
+        bottom: 22px;
+        left: 16px;
+        width: 208px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 12px;
+        border-radius: 12px;
+        background: var(--s2);
+        font-size: 14px;
+      }
+      .av {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, var(--ac), #f6a04d);
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+      }
+      .main {
+        padding: 24px 28px 60px;
+        min-width: 0;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin-bottom: 18px;
+        flex-wrap: wrap;
+      }
+      h1 {
+        font-size: 28px;
+        margin: 0;
+        letter-spacing: -0.02em;
+      }
+      .seg {
+        display: inline-flex;
+        background: var(--s1);
+        border: 1px solid var(--bd);
+        border-radius: 12px;
+        padding: 4px;
+      }
+      .seg button {
+        border: 0;
+        background: transparent;
+        color: var(--mu);
+        font: inherit;
+        font-weight: 600;
+        padding: 10px 20px;
+        border-radius: 9px;
+        cursor: pointer;
+        min-height: 44px;
+      }
+      .seg button.on {
+        background: var(--s3);
+        color: var(--tx);
+      }
+      .tabs button.on {
+        background: var(--ac);
+        color: #fff;
+      }
+      .sp {
+        flex: 1;
+      }
+      .k-btn {
+        border: 1px solid var(--bd);
+        background: var(--s2);
+        color: var(--tx);
+        font: inherit;
+        font-weight: 600;
+        padding: 10px 16px;
+        border-radius: 10px;
+        min-height: 44px;
+        cursor: pointer;
+      }
+      .k-btn.pri {
+        background: var(--btn);
+        border-color: var(--btn);
+      }
+      .mockflag {
+        font-size: 12px;
+        color: var(--warn);
+        border: 1px dashed rgba(242, 180, 65, 0.5);
+        padding: 4px 10px;
+        border-radius: 999px;
+      }
+
+      .grid {
+        display: grid;
+        gap: 16px;
+      }
+      .g-hero {
+        grid-template-columns: 1.1fr 1fr 1fr;
+      }
+      .g2 {
+        grid-template-columns: 1.4fr 1fr;
+      }
+      .g2e {
+        grid-template-columns: 1fr 1fr;
+      }
+      .g3 {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .g4 {
+        grid-template-columns: repeat(4, 1fr);
+      }
+      .card {
+        background: var(--s1);
+        border: 1px solid var(--bd);
+        border-radius: 16px;
+        padding: 20px;
+        position: relative;
+        min-width: 0;
+      }
+      .card h3 {
+        margin: 0 0 4px;
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+      }
+      .card .sub {
+        color: var(--dim);
+        font-size: 13px;
+        margin-bottom: 14px;
+      }
+      .row {
+        margin-top: 16px;
+      }
+      .lbl {
+        font-size: 12px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--dim);
+        font-weight: 700;
+      }
+      .big {
+        font-size: 40px;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        line-height: 1;
+      }
+      .unit {
+        font-size: 16px;
+        color: var(--mu);
+        font-weight: 600;
+        margin-left: 4px;
+      }
+      .delta {
+        font-size: 13px;
+        font-weight: 700;
+        margin-left: 8px;
+      }
+      .up {
+        color: var(--ok);
+      }
+      .dn {
+        color: var(--bad);
+      }
+      .muted {
+        color: var(--mu);
+      }
+      .dim {
+        color: var(--dim);
+      }
+      svg text {
+        font-family: inherit;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        font-size: 13px;
+        color: var(--mu);
+        margin-top: 10px;
+      }
+      .legend i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+        margin-right: 6px;
+        vertical-align: -1px;
+      }
+      .hit {
+        cursor: pointer;
+      }
+      .hit:hover {
+        opacity: 0.85;
+      }
+
+      /* KPI tiles */
+      .kpi {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .kpi .spark {
+        height: 38px;
+        width: 100%;
+      }
+
+      /* live clock */
+      .live {
+        background:
+          radial-gradient(
+            400px 200px at 100% 0%,
+            rgba(33, 192, 122, 0.16),
+            transparent 60%
+          ),
+          var(--s1);
+      }
+      .pulse {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--ok);
+        box-shadow: 0 0 0 0 rgba(33, 192, 122, 0.6);
+        animation: p 1.8s infinite;
+        margin-right: 8px;
+      }
+      @keyframes p {
+        70% {
+          box-shadow: 0 0 0 12px rgba(33, 192, 122, 0);
+        }
+        100% {
+          box-shadow: 0 0 0 0 rgba(33, 192, 122, 0);
+        }
+      }
+      .clock {
+        font-size: 46px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.02em;
+        margin: 10px 0 6px;
+      }
+
+      /* lists */
+      .list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .item {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        gap: 14px;
+        align-items: center;
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: var(--s2);
+        border: 1px solid var(--bd);
+      }
+      .chip {
+        font-size: 12px;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--bd);
+        white-space: nowrap;
+      }
+      .chip.bad {
+        color: var(--bad);
+        border-color: rgba(232, 75, 75, 0.5);
+        background: rgba(232, 75, 75, 0.08);
+      }
+      .chip.warn {
+        color: var(--warn);
+        border-color: rgba(242, 180, 65, 0.5);
+        background: rgba(242, 180, 65, 0.08);
+      }
+      .chip.ok {
+        color: var(--ok);
+        border-color: rgba(33, 192, 122, 0.5);
+        background: rgba(33, 192, 122, 0.08);
+      }
+      .wo {
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      .t-sm {
+        font-size: 13px;
+        color: var(--mu);
+      }
+
+      /* top workpacks table */
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+      }
+      th {
+        font-size: 11px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--dim);
+        text-align: left;
+        padding: 8px 8px;
+        border-bottom: 1px solid var(--bd);
+      }
+      td {
+        padding: 12px 8px;
+        border-bottom: 1px solid var(--bd);
+        vertical-align: middle;
+      }
+      td.n {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .bar {
+        height: 8px;
+        border-radius: 4px;
+        background: var(--s3);
+        overflow: hidden;
+        display: flex;
+        gap: 2px;
+      }
+      .bar span {
+        display: block;
+        height: 100%;
+      }
+
+      /* funnel */
+      .flow {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 0;
+        align-items: stretch;
+      }
+      .stage {
+        position: relative;
+        padding: 22px 26px 20px 34px;
+        background: var(--s2);
+        border: 1px solid var(--bd);
+        clip-path: polygon(
+          0 0,
+          calc(100% - 22px) 0,
+          100% 50%,
+          calc(100% - 22px) 100%,
+          0 100%,
+          22px 50%
+        );
+        margin-right: -14px;
+      }
+      .stage:first-child {
+        clip-path: polygon(
+          0 0,
+          calc(100% - 22px) 0,
+          100% 50%,
+          calc(100% - 22px) 100%,
+          0 100%
+        );
+        border-radius: 14px 0 0 14px;
+        padding-left: 24px;
+      }
+      .stage:last-child {
+        clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 22px 50%);
+        margin-right: 0;
+        border-radius: 0 14px 14px 0;
+      }
+      .stage .big {
+        font-size: 36px;
+      }
+      .stage.floor {
+        background:
+          linear-gradient(
+            90deg,
+            rgba(226, 88, 34, 0.25),
+            rgba(226, 88, 34, 0.08)
+          ),
+          var(--s2);
+      }
+      .stage .meter {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--s3);
+        margin-top: 12px;
+        overflow: hidden;
+      }
+      .stage .meter span {
+        display: block;
+        height: 100%;
+        background: var(--c1);
+      }
+
+      /* floor cards */
+      .truck {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 16px;
+        align-items: center;
+      }
+      .ageing {
+        margin-top: 16px;
+      }
+      .ageing .track {
+        position: relative;
+        height: 14px;
+        border-radius: 7px;
+        background: var(--s3);
+        overflow: visible;
+      }
+      .ageing .fill {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        border-radius: 7px;
+      }
+      .ageing .tgt {
+        position: absolute;
+        top: -6px;
+        bottom: -6px;
+        width: 2px;
+        background: var(--tx);
+        opacity: 0.7;
+      }
+      .ageing .tgt::after {
+        content: "target";
+        position: absolute;
+        top: -16px;
+        left: -16px;
+        font-size: 10px;
+        color: var(--mu);
+      }
+      .meta {
+        display: flex;
+        gap: 18px;
+        margin-top: 12px;
+        font-size: 13px;
+        color: var(--mu);
+        flex-wrap: wrap;
+      }
+      .meta b {
+        color: var(--tx);
+        font-weight: 700;
+      }
+
+      /* bay board */
+      .bay {
+        display: grid;
+        grid-template-columns: 110px repeat(14, 1fr);
+        gap: 3px;
+        font-size: 12px;
+      }
+      .bay .h {
+        color: var(--dim);
+        text-align: center;
+        padding: 4px 0;
+        font-weight: 700;
+      }
+      .bay .h.today {
+        color: var(--ac);
+      }
+      .bay .r {
+        color: var(--mu);
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+      }
+      .bay .c {
+        height: 40px;
+        border-radius: 6px;
+        background: var(--s2);
+        border: 1px dashed var(--bd);
+      }
+      .bay .occ {
+        border: 0;
+        display: flex;
+        align-items: center;
+        padding: 0 10px;
+        font-weight: 700;
+        color: #fff;
+        font-size: 12px;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      .bay .over {
+        background: repeating-linear-gradient(
+          135deg,
+          rgba(232, 75, 75, 0.55) 0 6px,
+          rgba(232, 75, 75, 0.3) 6px 12px
+        );
+      }
+
+      /* tooltip */
+      .counts {
+        display: grid;
+        grid-template-columns: 1.1fr repeat(6, 1fr);
+        gap: 0;
+        background: var(--s1);
+        border: 1px solid var(--bd);
+        border-radius: 16px;
+        margin-bottom: 16px;
+        overflow: hidden;
+      }
+      .cnt {
+        padding: 16px 20px;
+        border-left: 1px solid var(--bd);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 2px;
+      }
+      .cnt:first-child {
+        border-left: 0;
+        background: var(--s2);
+      }
+      .cnt b {
+        font-size: 28px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      .cnt span {
+        font-size: 13px;
+        color: var(--mu);
+      }
+      #tip {
+        position: fixed;
+        pointer-events: none;
+        background: #0d131a;
+        border: 1px solid var(--bd);
+        color: var(--tx);
+        padding: 8px 12px;
+        border-radius: 10px;
+        font-size: 13px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        opacity: 0;
+        transition: opacity 0.12s;
+        z-index: 9;
+        max-width: 260px;
+      }
+      #tip.on {
+        opacity: 1;
+      }
+      .hide {
+        display: none;
+      }
+      .note {
+        margin-top: 30px;
+        padding: 14px 18px;
+        border: 1px dashed var(--bd);
+        border-radius: 12px;
+        color: var(--dim);
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="side" style="position: relative">
+        <div class="brand">⚙ Workshop Kiosk</div>
+        <nav class="nav">
+          <a href="#">🏠 Home</a>
+          <a href="#">🧰 Workpacks</a>
+          <a class="on" href="#">📊 Dashboard</a>
+          <a href="#">⏱ Time Tracking</a>
+          <a href="#">⚙ Config</a>
+        </nav>
+        <div class="who">
+          <div class="av">AR</div>
+          <div>
+            <b>Aleen Reed</b>
+            <div class="t-sm">Sydney · technician</div>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main">
+        <div class="top">
+          <h1>Dashboard</h1>
+          <div class="seg tabs" id="tabs">
+            <button class="on" data-t="me">👤 My view</button>
+            <button data-t="terr">🏭 Territory · Sydney</button>
+          </div>
+          <span class="mockflag">MOCK · sample numbers</span>
+          <div class="sp"></div>
+          <div class="seg" id="period">
+            <button>Today</button><button class="on">This week</button
+            ><button>Month</button>
+          </div>
+          <button class="k-btn">↻ Refresh</button>
+        </div>
+
+        <!-- ═════════════ MY VIEW ═════════════ -->
+        <section id="me">
+          <div class="counts">
+            <div class="cnt"><span class="lbl">My root work orders</span></div>
+            <div class="cnt"><b>9</b><span>Assigned</span></div>
+            <div class="cnt">
+              <b style="color: var(--c1)">3</b><span>In progress</span>
+            </div>
+            <div class="cnt">
+              <b style="color: var(--ok)">✓ 7</b
+              ><span>Completed this week</span>
+            </div>
+            <div class="cnt">
+              <b style="color: var(--bad)">⏰ 2</b><span>Late</span>
+            </div>
+            <div class="cnt">
+              <b style="color: var(--warn)">↪ 1</b><span>Carried over</span>
+            </div>
+            <div class="cnt">
+              <b style="color: var(--c3)">5</b><span>Queued · next 7 d</span>
+            </div>
+          </div>
+          <div class="grid g-hero">
+            <!-- utilisation ring -->
+            <div class="card">
+              <h3>My time this week</h3>
+              <div class="sub">Clocked vs available · split by workpack</div>
+              <div style="display: flex; gap: 22px; align-items: center">
+                <svg
+                  width="190"
+                  height="190"
+                  viewBox="0 0 190 190"
+                  id="util"
+                ></svg>
+                <div style="flex: 1">
+                  <div class="big">31.5<span class="unit">h</span></div>
+                  <div class="t-sm">of 38.0 h available</div>
+                  <div
+                    class="legend"
+                    style="flex-direction: column; gap: 8px"
+                    id="utilLegend"
+                  ></div>
+                </div>
+              </div>
+            </div>
+            <!-- live clock -->
+            <div class="card live">
+              <h3><span class="pulse"></span>Clocked in</h3>
+              <div class="sub">
+                MEL-SEED Haul Truck HT-02 · Workpack 00012423
+              </div>
+              <div class="clock" id="clock">01:42:10</div>
+              <div class="t-sm">
+                Started 10:31 · auto-stops when you leave the workpack
+              </div>
+              <div style="display: flex; gap: 10px; margin-top: 18px">
+                <button class="k-btn pri">▶ Resume workpack</button>
+                <button class="k-btn">■ Clock out</button>
+              </div>
+            </div>
+            <!-- efficiency gauge -->
+            <div class="card">
+              <h3>My efficiency</h3>
+              <div class="sub">
+                Est. hours of WOs I completed ÷ hours I clocked
+              </div>
+              <svg
+                viewBox="0 0 240 150"
+                width="100%"
+                height="170"
+                id="gauge"
+              ></svg>
+              <div
+                style="display: flex; justify-content: space-between"
+                class="t-sm"
+              >
+                <span>34.0 h est.</span><span>31.5 h clocked</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid g4 row" id="kpis"></div>
+
+          <div class="grid g2 row">
+            <div class="card">
+              <h3>My week by day</h3>
+              <div class="sub">
+                Clocked hours by work type · dashed line = 7.6 h shift
+              </div>
+              <svg viewBox="0 0 640 250" width="100%" id="week"></svg>
+              <div class="legend" id="weekLegend"></div>
+            </div>
+            <div class="card">
+              <h3>Efficiency · last 8 weeks</h3>
+              <div class="sub">100% = finished on estimate</div>
+              <svg viewBox="0 0 420 250" width="100%" id="effTrend"></svg>
+            </div>
+          </div>
+
+          <div class="grid g2e row">
+            <div class="card">
+              <h3>My workpacks</h3>
+              <div class="sub">
+                Every root work order I clocked on this period
+              </div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Workpack</th>
+                    <th>Asset</th>
+                    <th class="n">My hours</th>
+                    <th style="width: 34%">WOs done</th>
+                  </tr>
+                </thead>
+                <tbody id="myWp"></tbody>
+              </table>
+            </div>
+            <div class="card">
+              <h3>My open items</h3>
+              <div class="sub">
+                Assigned to me and past their booked slot, oldest first
+              </div>
+              <div class="list">
+                <div class="item">
+                  <span class="chip bad">⏰ 3 d late</span>
+                  <div>
+                    <div class="wo">00012419 · Alternator Replacement</div>
+                    <div class="t-sm">
+                      MEL-SEED Haul Truck HT-02 · 2 of 3 parts consumed
+                    </div>
+                  </div>
+                  <button class="k-btn">Resume</button>
+                </div>
+                <div class="item">
+                  <span class="chip warn">⏰ 1 d late</span>
+                  <div>
+                    <div class="wo">
+                      00012427 · Electrical System Inspection
+                    </div>
+                    <div class="t-sm">
+                      MEL-SEED Haul Truck HT-02 · 4 measures to record
+                    </div>
+                  </div>
+                  <button class="k-btn">Resume</button>
+                </div>
+                <div class="item">
+                  <span class="chip warn">↪ Carried over</span>
+                  <div>
+                    <div class="wo">00012426 · Alternator Replacement</div>
+                    <div class="t-sm">Started yesterday · 25% done</div>
+                  </div>
+                  <button class="k-btn">Resume</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ═════════════ TERRITORY ═════════════ -->
+        <section id="terr" class="hide">
+          <div class="card">
+            <h3>Workshop flow</h3>
+            <div class="sub">
+              Root work orders in Sydney · bar = estimated hours vs 10 days of
+              capacity
+            </div>
+            <div class="flow">
+              <div class="stage">
+                <div class="lbl">Backlog · no slot</div>
+                <div class="big">118</div>
+                <div class="t-sm">412 h est. · 10.8 days of work</div>
+                <div class="meter">
+                  <span style="width: 100%; background: var(--c3)"></span>
+                </div>
+              </div>
+              <div class="stage">
+                <div class="lbl">Queued · booked</div>
+                <div class="big">31</div>
+                <div class="t-sm">164 h est. · next 14 days</div>
+                <div class="meter"><span style="width: 43%"></span></div>
+              </div>
+              <div class="stage floor">
+                <div class="lbl" style="color: var(--ac)">On the floor</div>
+                <div class="big">3</div>
+                <div class="t-sm">1 over target · 2 bays free</div>
+                <div class="meter">
+                  <span style="width: 60%; background: var(--ac)"></span>
+                </div>
+              </div>
+              <div class="stage">
+                <div class="lbl">Completed · 8 wks</div>
+                <div class="big">14</div>
+                <div class="t-sm">median 4.1 days on floor</div>
+                <div class="meter">
+                  <span style="width: 70%; background: var(--c4)"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="lbl row" style="margin: 24px 4px 10px">
+            On the floor now
+          </div>
+          <div class="grid g3" id="floor"></div>
+
+          <div class="card row">
+            <h3>Bay board</h3>
+            <div class="sub">
+              Next 14 days · solid = booked · hatched = over-running · dashed =
+              free
+            </div>
+            <div class="bay" id="bay"></div>
+          </div>
+
+          <div class="grid g2 row">
+            <div class="card">
+              <h3>Queue load · next 14 days</h3>
+              <div class="sub">
+                Estimated hours booked per day · shaded band = crew capacity
+                (22.8 h)
+              </div>
+              <svg viewBox="0 0 640 240" width="100%" id="load"></svg>
+            </div>
+            <div class="card">
+              <h3>Leftovers</h3>
+              <div class="sub">
+                Slot ended, work not complete · oldest first
+              </div>
+              <div class="list" id="left"></div>
+            </div>
+          </div>
+
+          <div class="grid g3 row">
+            <div class="card">
+              <h3>Completed per week</h3>
+              <div class="sub">Workpacks closed</div>
+              <svg viewBox="0 0 360 200" width="100%" id="thru"></svg>
+            </div>
+            <div class="card">
+              <h3>Median days on floor</h3>
+              <div class="sub">
+                First clock-in → completed · dashed = 5 d target
+              </div>
+              <svg viewBox="0 0 360 200" width="100%" id="dwell"></svg>
+            </div>
+            <div class="card">
+              <h3>Findings rate</h3>
+              <div class="sub">Share of measures marked Attention or Scrap</div>
+              <svg viewBox="0 0 360 200" width="100%" id="find"></svg>
+              <div class="legend">
+                <span><i style="background: var(--warn)"></i>⚠ Attention</span
+                ><span><i style="background: var(--bad)"></i>✕ Scrap</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid g2 row">
+            <div class="card">
+              <h3>Plan vs actual by work type</h3>
+              <div class="sub">○ estimated hours · ● clocked hours</div>
+              <svg viewBox="0 0 640 230" width="100%" id="pva"></svg>
+            </div>
+            <div class="card">
+              <h3>Delay reasons</h3>
+              <div class="sub">
+                Open and late work orders · Work Delay Codes
+              </div>
+              <svg viewBox="0 0 420 230" width="100%" id="delay"></svg>
+            </div>
+          </div>
+
+          <div class="grid g2e row">
+            <div class="card">
+              <h3>🔩 Parts blockers</h3>
+              <div class="sub">
+                Next step is parts and required parts not consumed
+              </div>
+              <div class="list">
+                <div class="item">
+                  <span class="chip bad">2 parts</span>
+                  <div>
+                    <div class="wo">00012419 · Alternator Replacement</div>
+                    <div class="t-sm">
+                      HT-02 · MEL-SEED 12V Heavy-Duty Battery, Sensor Module
+                    </div>
+                  </div>
+                  <span class="t-sm">$670</span>
+                </div>
+                <div class="item">
+                  <span class="chip warn">1 part</span>
+                  <div>
+                    <div class="wo">HT-07 · Hydraulic repair</div>
+                    <div class="t-sm">Brake Hydraulic Assembly seal kit</div>
+                  </div>
+                  <span class="t-sm">$310</span>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <h3>↩ Repeat visits</h3>
+              <div class="sub">
+                Same asset back within 30 days of completion
+              </div>
+              <div style="display: flex; gap: 26px; align-items: center">
+                <div>
+                  <div class="big">2</div>
+                  <div class="t-sm">of 14 completed · 14%</div>
+                </div>
+                <svg
+                  viewBox="0 0 300 70"
+                  width="100%"
+                  height="70"
+                  id="repeat"
+                ></svg>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div class="note">
+          Mockup only — numbers are sample values. Asset, work order, bay and
+          delay-code names come from rsfieldnov25.demo. Charts on the real
+          build: hover tooltips, tap a tile to open its list (later), and a
+          light theme.
+        </div>
+      </main>
+    </div>
+    <div id="tip"></div>
+
+    <script>
+      const $ = (s) => document.querySelector(s);
+      const C = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)"];
+      const NS = "http://www.w3.org/2000/svg";
+      function el(t, a, p) {
+        const e = document.createElementNS(NS, t);
+        for (const k in a) e.setAttribute(k, a[k]);
+        if (p) p.appendChild(e);
+        return e;
+      }
+      function txt(p, x, y, s, a = {}) {
+        const t = el(
+          "text",
+          Object.assign({ x, y, fill: "var(--mu)", "font-size": 12 }, a),
+          p
+        );
+        t.textContent = s;
+        return t;
+      }
+      const tip = $("#tip");
+      function tipOn(e, h) {
+        tip.innerHTML = h;
+        tip.classList.add("on");
+        tip.style.left = e.clientX + 14 + "px";
+        tip.style.top = e.clientY + 14 + "px";
+      }
+      document.addEventListener("mousemove", (e) => {
+        const t = e.target.closest("[data-tip]");
+        if (t) tipOn(e, t.dataset.tip);
+        else tip.classList.remove("on");
+      });
+
+      // tabs
+      document.querySelectorAll("#tabs button").forEach(
+        (b) =>
+          (b.onclick = () => {
+            document
+              .querySelectorAll("#tabs button")
+              .forEach((x) => x.classList.toggle("on", x === b));
+            $("#me").classList.toggle("hide", b.dataset.t !== "me");
+            $("#terr").classList.toggle("hide", b.dataset.t !== "terr");
+          })
+      );
+      document
+        .querySelectorAll("#period button")
+        .forEach(
+          (b) =>
+            (b.onclick = () =>
+              document
+                .querySelectorAll("#period button")
+                .forEach((x) => x.classList.toggle("on", x === b)))
+        );
+
+      // live clock
+      let secs = 1 * 3600 + 42 * 60 + 10;
+      setInterval(() => {
+        secs++;
+        const h = String(Math.floor(secs / 3600)).padStart(2, "0"),
+          m = String(Math.floor((secs % 3600) / 60)).padStart(2, "0"),
+          s = String(secs % 60).padStart(2, "0");
+        $("#clock").textContent = `${h}:${m}:${s}`;
+      }, 1000);
+
+      // ── utilisation ring (segments by workpack, 2px gaps) ──
+      (() => {
+        const svg = $("#util"),
+          cx = 95,
+          cy = 95,
+          r = 76,
+          w = 18,
+          avail = 38;
+        const segs = [
+          ["HT-02 · 00012423", 18.5],
+          ["HT-07 · 00012431", 8.0],
+          ["HT-10 · 00012436", 5.0]
+        ];
+        el(
+          "circle",
+          { cx, cy, r, fill: "none", stroke: "var(--s3)", "stroke-width": w },
+          svg
+        );
+        const L = 2 * Math.PI * r;
+        let off = 0;
+        segs.forEach(([n, h], i) => {
+          const len = (h / avail) * L;
+          el(
+            "circle",
+            {
+              cx,
+              cy,
+              r,
+              fill: "none",
+              stroke: C[i],
+              "stroke-width": w,
+              "stroke-dasharray": `${Math.max(len - 3, 0)} ${L}`,
+              "stroke-dashoffset": -off,
+              transform: `rotate(-90 ${cx} ${cy})`,
+              "stroke-linecap": "butt",
+              class: "hit",
+              "data-tip": `<b>${n}</b><br>${h} h`
+            },
+            svg
+          );
+          off += len;
+          $("#utilLegend").insertAdjacentHTML(
+            "beforeend",
+            `<span><i style="background:${C[i]}"></i>${n} · <b style="color:var(--tx)">${h} h</b></span>`
+          );
+        });
+        txt(svg, cx, cy - 2, "83%", {
+          "text-anchor": "middle",
+          "font-size": 34,
+          "font-weight": 800,
+          fill: "var(--tx)"
+        });
+        txt(svg, cx, cy + 20, "utilisation", { "text-anchor": "middle" });
+      })();
+
+      // ── efficiency gauge ──
+      (() => {
+        const svg = $("#gauge"),
+          cx = 120,
+          cy = 130,
+          r = 96,
+          v = 108,
+          min = 50,
+          max = 150;
+        const ang = (p) => Math.PI * (1 - (p - min) / (max - min));
+        const arc = (a, b, col, w) => {
+          const x1 = cx + r * Math.cos(ang(a)),
+            y1 = cy - r * Math.sin(ang(a)),
+            x2 = cx + r * Math.cos(ang(b)),
+            y2 = cy - r * Math.sin(ang(b));
+          el(
+            "path",
+            {
+              d: `M${x1} ${y1} A${r} ${r} 0 0 1 ${x2} ${y2}`,
+              fill: "none",
+              stroke: col,
+              "stroke-width": w,
+              "stroke-linecap": "butt"
+            },
+            svg
+          );
+        };
+        arc(50, 84, "rgba(232,75,75,.35)", 14);
+        arc(85, 99, "rgba(242,180,65,.35)", 14);
+        arc(100, 150, "rgba(33,192,122,.35)", 14);
+        arc(50, v, "var(--ok)", 14);
+        txt(svg, cx, cy - 16, "108%", {
+          "text-anchor": "middle",
+          "font-size": 38,
+          "font-weight": 800,
+          fill: "var(--tx)"
+        });
+        txt(svg, cx, cy + 8, "✓ ahead of estimate", {
+          "text-anchor": "middle",
+          fill: "var(--ok)",
+          "font-size": 13,
+          "font-weight": 700
+        });
+        txt(svg, 22, cy + 16, "50%");
+        txt(svg, cx, cy - r - 8, "100%", { "text-anchor": "middle" });
+        txt(svg, 218, cy + 16, "150%", { "text-anchor": "end" });
+      })();
+
+      // ── KPI tiles with sparklines ──
+      (() => {
+        const k = [
+          ["Measures recorded", "46", "", +12, [22, 30, 28, 35, 41, 38, 46]],
+          ["Steps completed", "38", "", +5, [30, 33, 29, 36, 34, 36, 38]],
+          ["Work orders completed", "7", "", -1, [6, 8, 7, 9, 6, 8, 7]],
+          ["Findings raised", "5", "⚠ 4 · ✕ 1", +2, [2, 4, 3, 1, 3, 3, 5]]
+        ];
+        k.forEach(([l, v, ex, d, s], i) => {
+          const max = Math.max(...s),
+            min = Math.min(...s),
+            W = 220,
+            H = 38;
+          const pts = s.map((y, j) => [
+            (j / (s.length - 1)) * W,
+            H - 4 - ((y - min) / (max - min || 1)) * (H - 10)
+          ]);
+          const path = pts
+            .map(
+              (p, j) =>
+                (j ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)
+            )
+            .join(" ");
+          const last = pts[pts.length - 1];
+          $("#kpis").insertAdjacentHTML(
+            "beforeend",
+            `<div class="card kpi"><div class="lbl">${l}</div>
+      <div><span class="big">${v}</span><span class="delta ${d >= 0 ? "up" : "dn"}">${d >= 0 ? "▲" : "▼"} ${Math.abs(d)} vs last wk</span></div>
+      <div class="t-sm">${ex || "&nbsp;"}</div>
+      <svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+        <path d="${path} L${W} ${H} L0 ${H}Z" fill="${C[0]}" opacity=".12"/>
+        <path d="${path}" fill="none" stroke="${C[0]}" stroke-width="2" vector-effect="non-scaling-stroke"/>
+        <circle cx="${last[0] - 4}" cy="${last[1]}" r="4" fill="${C[0]}" stroke="var(--s1)" stroke-width="2"/></svg></div>`
+          );
+        });
+      })();
+
+      // ── my week stacked bars ──
+      const WT = [
+        "Inspection – Electrical",
+        "Repair – Electrical",
+        "Inspection – Hydraulic",
+        "Wagon PM01"
+      ];
+      (() => {
+        const svg = $("#week"),
+          days = ["Mon", "Tue", "Wed", "Thu", "Fri"],
+          data = [
+            [3.5, 2, 1, 1],
+            [2, 4, 0, 1.5],
+            [1, 2, 3, 1.5],
+            [4, 1, 1, 2],
+            [2.5, 1.5, 0, 0]
+          ];
+        const X0 = 40,
+          W = 580,
+          H = 200,
+          max = 10,
+          bw = 64,
+          gap = (W - bw * 5) / 5;
+        [0, 2, 4, 6, 8, 10].forEach((v) => {
+          const y = H - (v / max) * (H - 20);
+          el(
+            "line",
+            {
+              x1: X0,
+              x2: X0 + W,
+              y1: y,
+              y2: y,
+              stroke: "var(--bd)",
+              "stroke-width": 1
+            },
+            svg
+          );
+          txt(svg, X0 - 8, y + 4, v + "h", {
+            "text-anchor": "end",
+            "font-size": 11,
+            fill: "var(--dim)"
+          });
+        });
+        data.forEach((d, i) => {
+          let y = H;
+          const x = X0 + gap / 2 + i * (bw + gap);
+          let tot = 0;
+          d.forEach((h, j) => {
+            if (!h) return;
+            const hh = (h / max) * (H - 20);
+            const top = j === d.length - 1 || d.slice(j + 1).every((z) => !z);
+            el(
+              "rect",
+              {
+                x,
+                y: y - hh + 1,
+                width: bw,
+                height: hh - 2,
+                rx: top ? 4 : 0,
+                fill: C[j],
+                class: "hit",
+                "data-tip": `<b>${days[i]}</b> · ${WT[j]}<br>${h} h`
+              },
+              svg
+            );
+            y -= hh;
+            tot += h;
+          });
+          txt(svg, x + bw / 2, y - 8, tot.toFixed(1), {
+            "text-anchor": "middle",
+            fill: "var(--tx)",
+            "font-weight": 700
+          });
+          txt(svg, x + bw / 2, H + 20, days[i], { "text-anchor": "middle" });
+        });
+        const ty = H - (7.6 / max) * (H - 20);
+        el(
+          "line",
+          {
+            x1: X0,
+            x2: X0 + W,
+            y1: ty,
+            y2: ty,
+            stroke: "var(--tx)",
+            "stroke-dasharray": "5 5",
+            "stroke-width": 1.5,
+            opacity: 0.6
+          },
+          svg
+        );
+        txt(svg, X0 + W, ty - 6, "7.6 h shift", {
+          "text-anchor": "end",
+          "font-size": 11
+        });
+        WT.forEach((n, i) =>
+          $("#weekLegend").insertAdjacentHTML(
+            "beforeend",
+            `<span><i style="background:${C[i]}"></i>${n}</span>`
+          )
+        );
+      })();
+
+      // ── line chart helper ──
+      function line(
+        svg,
+        vals,
+        {
+          min,
+          max,
+          ref,
+          refLbl,
+          unit = "",
+          labels,
+          W = 420,
+          H = 250,
+          X0 = 40,
+          col = C[0],
+          fmt = (v) => v
+        }
+      ) {
+        const pw = W - X0 - 16,
+          ph = H - 50,
+          Y = (v) => 16 + ph - ((v - min) / (max - min)) * ph,
+          X = (i) => X0 + (i / (vals.length - 1)) * pw;
+        [min, (min + max) / 2, max].forEach((v) => {
+          el(
+            "line",
+            { x1: X0, x2: X0 + pw, y1: Y(v), y2: Y(v), stroke: "var(--bd)" },
+            svg
+          );
+          txt(svg, X0 - 8, Y(v) + 4, fmt(v) + unit, {
+            "text-anchor": "end",
+            "font-size": 11,
+            fill: "var(--dim)"
+          });
+        });
+        if (ref != null) {
+          el(
+            "line",
+            {
+              x1: X0,
+              x2: X0 + pw,
+              y1: Y(ref),
+              y2: Y(ref),
+              stroke: "var(--tx)",
+              "stroke-dasharray": "5 5",
+              opacity: 0.55
+            },
+            svg
+          );
+          txt(svg, X0 + pw, Y(ref) - 6, refLbl, {
+            "text-anchor": "end",
+            "font-size": 11
+          });
+        }
+        const d = vals
+          .map((v, i) => (i ? "L" : "M") + X(i) + " " + Y(v))
+          .join(" ");
+        el(
+          "path",
+          {
+            d: d + ` L${X(vals.length - 1)} ${16 + ph} L${X0} ${16 + ph}Z`,
+            fill: col,
+            opacity: 0.1
+          },
+          svg
+        );
+        el("path", { d, fill: "none", stroke: col, "stroke-width": 2 }, svg);
+        vals.forEach((v, i) => {
+          el(
+            "circle",
+            {
+              cx: X(i),
+              cy: Y(v),
+              r: 5,
+              fill: col,
+              stroke: "var(--s1)",
+              "stroke-width": 2,
+              class: "hit",
+              "data-tip": `<b>${labels[i]}</b><br>${fmt(v)}${unit}`
+            },
+            svg
+          );
+          if (i % 2 === 1 || i === vals.length - 1)
+            txt(svg, X(i), H - 14, labels[i], {
+              "text-anchor": "middle",
+              "font-size": 11
+            });
+        });
+        const li = vals.length - 1;
+        txt(svg, X(li), Y(vals[li]) - 12, fmt(vals[li]) + unit, {
+          "text-anchor": "middle",
+          fill: "var(--tx)",
+          "font-weight": 700
+        });
+      }
+      line($("#effTrend"), [92, 97, 101, 95, 104, 99, 106, 108], {
+        min: 80,
+        max: 120,
+        ref: 100,
+        refLbl: "on estimate",
+        unit: "%",
+        labels: ["W38", "W39", "W40", "W41", "W42", "W43", "W44", "W45"]
+      });
+
+      // ── my workpacks table ──
+      [
+        ["00012423", "MEL-SEED Haul Truck HT-02", 18.5, 5, 9],
+        ["00012431", "MEL-SEED Haul Truck HT-07", 8.0, 2, 6],
+        ["00012436", "MEL-SEED Haul Truck HT-10", 5.0, 1, 4]
+      ].forEach(([w, a, h, d, t], i) => {
+        $("#myWp").insertAdjacentHTML(
+          "beforeend",
+          `<tr><td><span class="wo"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${C[i]};margin-right:8px"></i>${w}</span></td><td class="muted" style="white-space:nowrap">${a}</td><td class="n"><b>${h}</b></td>
+  <td><div style="display:flex;gap:10px;align-items:center"><div class="bar" style="flex:1"><span style="width:${(d / t) * 100}%;background:var(--ok)"></span></div><span class="t-sm">${d}/${t}</span></div></td></tr>`
+        );
+      });
+
+      // ── floor cards (ring + ageing bar) ──
+      function ring(p, col, size = 84) {
+        const r = size / 2 - 8,
+          L = 2 * Math.PI * r;
+        return `<svg width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--s3)" stroke-width="8"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${col}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(p / 100) * L} ${L}" transform="rotate(-90 ${size / 2} ${size / 2})"/><text x="50%" y="54%" text-anchor="middle" fill="var(--tx)" font-size="17" font-weight="800">${p}%</text></svg>`;
+      }
+      [
+        [
+          "MEL-SEED Haul Truck HT-02",
+          "Workpack 00012423",
+          "Road 18",
+          43,
+          7.2,
+          "bad",
+          "⚠ 2.2 d over target",
+          "Aleen Reed, Martino Castanon",
+          "5 / 9 WOs"
+        ],
+        [
+          "MEL-SEED Haul Truck HT-07",
+          "Workpack 00012431",
+          "Road 19",
+          58,
+          3.1,
+          "ok",
+          "✓ on track",
+          "Aleen Reed",
+          "3 / 6 WOs"
+        ],
+        [
+          "MEL-SEED Haul Truck HT-10",
+          "Workpack 00012436",
+          "Road 20",
+          18,
+          0.6,
+          "ok",
+          "✓ on track",
+          "Andy James",
+          "1 / 4 WOs"
+        ]
+      ].forEach(([a, w, b, p, d, s, st, who, wos]) => {
+        const col = s === "bad" ? "var(--bad)" : "var(--ok)",
+          pct = Math.min((d / 8) * 100, 100),
+          tgt = (5 / 8) * 100;
+        $("#floor").insertAdjacentHTML(
+          "beforeend",
+          `<div class="card"><div class="truck">${ring(p, "var(--c1)")}<div><div style="font-weight:800;font-size:17px">${a}</div><div class="t-sm">${w} · <b style="color:var(--tx)">${b}</b></div><span class="chip ${s}" style="display:inline-block;margin-top:8px">${st}</span></div></div>
+   <div class="ageing"><div style="display:flex;justify-content:space-between" class="t-sm"><span>On the floor</span><b style="color:var(--tx);font-size:15px">${d} days</b></div>
+   <div class="track" style="margin-top:8px" data-tip="First clock-in → now · target 5 d"><div class="fill" style="width:${pct}%;background:linear-gradient(90deg,var(--ok) 0,var(--ok) ${Math.min((tgt / pct) * 100, 100)}%,var(--bad) ${Math.min((tgt / pct) * 100, 100)}%)"></div><div class="tgt" style="left:${tgt}%"></div></div></div>
+   <div class="meta"><span>👷 <b>${who}</b></span><span>📋 <b>${wos}</b></span></div></div>`
+        );
+      });
+
+      // ── bay board ──
+      (() => {
+        const b = $("#bay"),
+          days = [...Array(14)].map((_, i) => {
+            const d = new Date(2026, 10, 12 + i);
+            return (
+              ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"][d.getDay()] +
+              " " +
+              d.getDate()
+            );
+          });
+        b.insertAdjacentHTML(
+          "beforeend",
+          "<div></div>" +
+            days
+              .map(
+                (d, i) =>
+                  `<div class="h${i === 0 ? " today" : ""}">${i === 0 ? "Today" : d}</div>`
+              )
+              .join("")
+        );
+        const bays = {
+          "Road 18": [
+            [0, 2, "HT-02 · over-running", "over"],
+            [3, 4, "WPC-HEAT 104", "c3"],
+            [8, 4, "HT-01", "c2"]
+          ],
+          "Road 19": [
+            [0, 3, "HT-07", "c1"],
+            [5, 5, "WPC-HEAT 111", "c3"]
+          ],
+          "Road 20": [
+            [0, 4, "HT-10", "c1"],
+            [6, 2, "HT-793F", "c2"],
+            [10, 3, "WPC-HEAT 102", "c3"]
+          ]
+        };
+        for (const [n, s] of Object.entries(bays)) {
+          b.insertAdjacentHTML("beforeend", `<div class="r">${n}</div>`);
+          let d = 0;
+          s.forEach(([st, len, l, c]) => {
+            while (d < st) {
+              b.insertAdjacentHTML(
+                "beforeend",
+                '<div class="c" data-tip="Free"></div>'
+              );
+              d++;
+            }
+            b.insertAdjacentHTML(
+              "beforeend",
+              `<div class="c occ ${c === "over" ? "over" : ""}" style="grid-column:span ${len};${c !== "over" ? `background:var(--${c})` : ""}" data-tip="<b>${n}</b><br>${l} · ${len} d">${l}</div>`
+            );
+            d += len;
+          });
+          while (d < 14) {
+            b.insertAdjacentHTML(
+              "beforeend",
+              '<div class="c" data-tip="Free"></div>'
+            );
+            d++;
+          }
+        }
+      })();
+
+      // ── queue load bars with capacity band ──
+      (() => {
+        const svg = $("#load"),
+          v = [21, 24, 18, 26, 9, 0, 0, 20, 23, 17, 12, 6, 0, 0],
+          X0 = 40,
+          W = 590,
+          H = 190,
+          max = 30,
+          cap = 22.8,
+          bw = W / 14 - 6;
+        const Y = (h) => H - (h / max) * (H - 10);
+        el(
+          "rect",
+          {
+            x: X0,
+            y: Y(cap),
+            width: W,
+            height: H - Y(cap),
+            fill: "var(--c4)",
+            opacity: 0.08
+          },
+          svg
+        );
+        el(
+          "line",
+          {
+            x1: X0,
+            x2: X0 + W,
+            y1: Y(cap),
+            y2: Y(cap),
+            stroke: "var(--c4)",
+            "stroke-dasharray": "5 5"
+          },
+          svg
+        );
+        txt(svg, X0 + W, Y(cap) - 6, "capacity 22.8 h", {
+          "text-anchor": "end",
+          "font-size": 11
+        });
+        [0, 10, 20, 30].forEach((t) =>
+          txt(svg, X0 - 8, Y(t) + 4, t + "h", {
+            "text-anchor": "end",
+            "font-size": 11,
+            fill: "var(--dim)"
+          })
+        );
+        v.forEach((h, i) => {
+          const x = X0 + i * (W / 14) + 3,
+            over = h > cap,
+            d = new Date(2026, 10, 12 + i);
+          if (h)
+            el(
+              "rect",
+              {
+                x,
+                y: Y(h),
+                width: bw,
+                height: H - Y(h),
+                rx: 4,
+                fill: over ? "var(--warn)" : "var(--c1)",
+                class: "hit",
+                "data-tip": `<b>${d.getDate()} Nov</b><br>${h} h booked${over ? " · ⚠ over capacity" : ""}`
+              },
+              svg
+            );
+          txt(svg, x + bw / 2, H + 18, i % 2 ? "" : d.getDate() + "/11", {
+            "text-anchor": "middle",
+            "font-size": 11
+          });
+        });
+      })();
+
+      // ── leftovers ──
+      [
+        [
+          5,
+          "00012388",
+          "HT-01 · Brake Hydraulic Assembly repair",
+          "Partially Completed · 2 WOs open"
+        ],
+        [3, "00012419", "HT-02 · Alternator Replacement", "Parts not consumed"],
+        [
+          2,
+          "00012402",
+          "WPC-HEAT 104 · Scheduled PM Service",
+          "Delay: 4, Materials Not Available"
+        ],
+        [
+          1,
+          "00012427",
+          "HT-02 · Electrical System Inspection",
+          "4 measures to record"
+        ]
+      ].forEach(([d, w, s, r]) => {
+        $("#left").insertAdjacentHTML(
+          "beforeend",
+          `<div class="item"><span class="chip ${d >= 3 ? "bad" : "warn"}">⏰ ${d} d late</span><div><div class="wo">${w}</div><div class="t-sm">${s} · ${r}</div></div><svg width="70" height="10"><rect width="70" height="10" rx="5" fill="var(--s3)"/><rect width="${Math.min(d / 5, 1) * 70}" height="10" rx="5" fill="${d >= 3 ? "var(--bad)" : "var(--warn)"}"/></svg></div>`
+        );
+      });
+
+      // ── throughput columns ──
+      (() => {
+        const svg = $("#thru"),
+          v = [1, 2, 1, 3, 2, 1, 2, 2],
+          L = ["W38", "W39", "W40", "W41", "W42", "W43", "W44", "W45"],
+          X0 = 24,
+          W = 326,
+          H = 160,
+          max = 4,
+          bw = W / 8 - 10;
+        [0, 2, 4].forEach((t) => {
+          const y = H - (t / max) * (H - 20);
+          el(
+            "line",
+            { x1: X0, x2: X0 + W, y1: y, y2: y, stroke: "var(--bd)" },
+            svg
+          );
+          txt(svg, X0 - 6, y + 4, t, {
+            "text-anchor": "end",
+            "font-size": 11,
+            fill: "var(--dim)"
+          });
+        });
+        v.forEach((n, i) => {
+          const x = X0 + i * (W / 8) + 5,
+            h = (n / max) * (H - 20);
+          el(
+            "rect",
+            {
+              x,
+              y: H - h,
+              width: bw,
+              height: h,
+              rx: 4,
+              fill: "var(--c4)",
+              class: "hit",
+              "data-tip": `<b>${L[i]}</b><br>${n} completed`
+            },
+            svg
+          );
+          txt(svg, x + bw / 2, H - h - 6, n, {
+            "text-anchor": "middle",
+            fill: "var(--tx)",
+            "font-weight": 700
+          });
+          if (i % 2)
+            txt(svg, x + bw / 2, H + 18, L[i], {
+              "text-anchor": "middle",
+              "font-size": 11
+            });
+        });
+      })();
+      line($("#dwell"), [5.8, 5.1, 4.9, 4.4, 4.7, 4.0, 4.3, 4.1], {
+        min: 3,
+        max: 7,
+        ref: 5,
+        refLbl: "target 5 d",
+        unit: " d",
+        labels: ["W38", "W39", "W40", "W41", "W42", "W43", "W44", "W45"],
+        W: 360,
+        H: 200,
+        X0: 36,
+        col: "var(--c3)",
+        fmt: (v) => v.toFixed(1)
+      });
+
+      // ── findings rate stacked horizontal ──
+      (() => {
+        const svg = $("#find"),
+          d = [
+            ["Inspection – Electrical", 9, 2],
+            ["Inspection – Hydraulic", 14, 1],
+            ["Inspection – Mechanical", 6, 0],
+            ["Wagon PM01", 4, 1]
+          ],
+          X0 = 150,
+          W = 170,
+          max = 20;
+        d.forEach(([n, a, s], i) => {
+          const y = 12 + i * 44;
+          txt(svg, X0 - 10, y + 15, n, {
+            "text-anchor": "end",
+            "font-size": 12
+          });
+          el(
+            "rect",
+            { x: X0, y, width: W, height: 20, rx: 4, fill: "var(--s3)" },
+            svg
+          );
+          const wa = (a / max) * W,
+            ws = (s / max) * W;
+          el(
+            "rect",
+            {
+              x: X0,
+              y,
+              width: wa,
+              height: 20,
+              rx: 4,
+              fill: "var(--warn)",
+              class: "hit",
+              "data-tip": `${n}<br>⚠ Attention ${a}%`
+            },
+            svg
+          );
+          if (s)
+            el(
+              "rect",
+              {
+                x: X0 + wa + 2,
+                y,
+                width: ws,
+                height: 20,
+                rx: 4,
+                fill: "var(--bad)",
+                class: "hit",
+                "data-tip": `${n}<br>✕ Scrap ${s}%`
+              },
+              svg
+            );
+          txt(svg, X0 + wa + ws + 10, y + 15, a + s + "%", {
+            fill: "var(--tx)",
+            "font-weight": 700
+          });
+        });
+      })();
+
+      // ── plan vs actual dumbbell ──
+      (() => {
+        const svg = $("#pva"),
+          d = [
+            ["Inspection – Electrical", 12, 10.5],
+            ["Repair – Electrical", 18, 22.5],
+            ["Inspection – Hydraulic", 9, 9.5],
+            ["Repair – Hydraulic", 16, 21],
+            ["Wagon PM01", 24, 20]
+          ],
+          X0 = 190,
+          W = 420,
+          max = 26,
+          X = (v) => X0 + (v / max) * W;
+        [0, 5, 10, 15, 20, 25].forEach((t) => {
+          el(
+            "line",
+            { x1: X(t), x2: X(t), y1: 4, y2: 200, stroke: "var(--bd)" },
+            svg
+          );
+          txt(svg, X(t), 220, t + "h", {
+            "text-anchor": "middle",
+            "font-size": 11,
+            fill: "var(--dim)"
+          });
+        });
+        d.forEach(([n, e, a], i) => {
+          const y = 22 + i * 38,
+            over = a > e;
+          txt(svg, X0 - 12, y + 4, n, { "text-anchor": "end" });
+          el(
+            "line",
+            {
+              x1: X(e),
+              x2: X(a),
+              y1: y,
+              y2: y,
+              stroke: over ? "var(--warn)" : "var(--ok)",
+              "stroke-width": 4,
+              "stroke-linecap": "round",
+              opacity: 0.6
+            },
+            svg
+          );
+          el(
+            "circle",
+            {
+              cx: X(e),
+              cy: y,
+              r: 7,
+              fill: "var(--s1)",
+              stroke: "var(--tx)",
+              "stroke-width": 2,
+              class: "hit",
+              "data-tip": `${n}<br>Estimated ${e} h`
+            },
+            svg
+          );
+          el(
+            "circle",
+            {
+              cx: X(a),
+              cy: y,
+              r: 7,
+              fill: "var(--c1)",
+              stroke: "var(--s1)",
+              "stroke-width": 2,
+              class: "hit",
+              "data-tip": `${n}<br>Clocked ${a} h`
+            },
+            svg
+          );
+          txt(
+            svg,
+            Math.max(X(a), X(e)) + 14,
+            y + 4,
+            (over ? "⚠ +" : "✓ ") + Math.round(((a - e) / e) * 100) + "%",
+            { fill: over ? "var(--warn)" : "var(--ok)", "font-weight": 700 }
+          );
+        });
+      })();
+
+      // ── delay reasons (sorted bars + cumulative share label) ──
+      (() => {
+        const svg = $("#delay"),
+          d = [
+            ["4, Materials Not Available", 7],
+            ["10, Work Took Longer than Planned", 5],
+            ["3, Insufficient Capacity Available", 3],
+            ["7, Cranage Unavailable", 2],
+            ["13, Higher priority work took Preference", 1]
+          ],
+          tot = 18,
+          X0 = 8,
+          W = 330;
+        let cum = 0;
+        d.forEach(([n, c], i) => {
+          cum += c;
+          const y = 6 + i * 44,
+            w = (c / 7) * W;
+          txt(svg, X0, y + 12, n, { fill: "var(--tx)", "font-size": 12 });
+          el(
+            "rect",
+            {
+              x: X0,
+              y: y + 18,
+              width: w,
+              height: 14,
+              rx: 4,
+              fill: "var(--c2)",
+              class: "hit",
+              "data-tip": `${n}<br>${c} work orders`
+            },
+            svg
+          );
+          txt(svg, X0 + w + 8, y + 30, c, {
+            fill: "var(--tx)",
+            "font-weight": 700
+          });
+          txt(svg, 412, y + 30, Math.round((cum / tot) * 100) + "% cum.", {
+            "text-anchor": "end",
+            "font-size": 11,
+            fill: "var(--dim)"
+          });
+        });
+      })();
+
+      // ── repeat visits strip ──
+      (() => {
+        const svg = $("#repeat");
+        for (let i = 0; i < 14; i++) {
+          const rep = i === 4 || i === 11;
+          el(
+            "rect",
+            {
+              x: i * 21,
+              y: 18,
+              width: 17,
+              height: 34,
+              rx: 4,
+              fill: rep ? "var(--c2)" : "var(--s3)",
+              class: "hit",
+              "data-tip": rep ? "Returned within 30 d" : "No return"
+            },
+            svg
+          );
+        }
+        txt(svg, 0, 12, "Each block = one completed workpack (8 wks)", {
+          "font-size": 11,
+          fill: "var(--dim)"
+        });
+      })();
+    </script>
+  </body>
+</html>

@@ -1,5 +1,6 @@
 import { LightningElement, api } from "lwc";
 import saveKioskConfig from "@salesforce/apex/KioskController.saveKioskConfig";
+import generateDemoWorkpack from "@salesforce/apex/WorkpackDemoGenerator.generateDemoWorkpack";
 import {
   ASSET_FIELDS,
   WO_FIELDS,
@@ -27,7 +28,9 @@ const CATS = [
       ["wp_child", "Work orders tab"]
     ]
   ],
+  ["Dashboard", [["dash", "Territory dashboard"]]],
   ["Shared", [["sh_wtf", "Work type focus filter"]]],
+  ["Demo data", [["demo", "Demo workpack"]]],
   ["Workers", [["workers", "Worker PINs"]]]
 ];
 
@@ -36,7 +39,12 @@ export default class KioskConfig extends LightningElement {
 
   draft = defaults();
   section = "ar_asset";
+  // Categories the user has toggled; absent = default (open only if it holds the active section)
+  _toggled = {};
   saving = false;
+  generatingDemo = false;
+  demoFeedback = "";
+  demoFeedbackIsError = false;
   dirty = false;
   message = "";
   isError = false;
@@ -57,18 +65,40 @@ export default class KioskConfig extends LightningElement {
   // ─── view model ──────────────────────────────────────────────────────────
 
   get categories() {
-    return CATS.map(([name, subs]) => ({
-      name,
-      items: subs.map(([key, label]) => ({
-        key,
-        label,
-        cls: "cn" + (key === this.section ? " on" : "")
-      }))
-    }));
+    return CATS.map(([name, subs]) => {
+      const holdsActive = subs.some((s) => s[0] === this.section);
+      const t = this._toggled[name];
+      const open = t === undefined ? holdsActive : t;
+      return {
+        name,
+        open,
+        hdrCls: "cn-h" + (open ? " open" : "") + (holdsActive ? " has-on" : ""),
+        icon: open ? "▾" : "▸",
+        count: subs.length,
+        items: subs.map(([key, label]) => ({
+          key,
+          label,
+          cls: "cn" + (key === this.section ? " on" : "")
+        }))
+      };
+    });
   }
 
   get isWorkers() {
     return this.section === "workers";
+  }
+  get isDemo() {
+    return this.section === "demo";
+  }
+  // Workers and Demo manage their own actions; the config Save/Reset bar is not used
+  get hideActions() {
+    return this.isWorkers || this.isDemo;
+  }
+  get genDemoLabel() {
+    return this.generatingDemo ? "Generating…" : "Generate Demo Workpack";
+  }
+  get demoFeedbackClass() {
+    return "demo-feedback" + (this.demoFeedbackIsError ? " error" : " success");
   }
 
   get crumb() {
@@ -94,6 +124,10 @@ export default class KioskConfig extends LightningElement {
           mark: i >= 0 ? "✓" : ""
         };
       });
+  }
+
+  numRow(key, label, code, step, min) {
+    return { key, label, code, step, min, value: this.draft[key] };
   }
 
   boolRow(key, label, code) {
@@ -253,6 +287,38 @@ export default class KioskConfig extends LightningElement {
             ]
           })
         ];
+      case "dash":
+        return [
+          b({
+            id: "d1",
+            isNums: true,
+            title: "Territory dashboard",
+            sub: "Targets and capacity used by the Territory and Me views.",
+            nums: [
+              this.numRow(
+                "targetFloorDays",
+                "Target floor days (cards turn amber/red past this)",
+                "targetFloorDays",
+                "1",
+                "1"
+              ),
+              this.numRow(
+                "queueHorizonDays",
+                "Queue horizon (days ahead)",
+                "queueHorizonDays",
+                "1",
+                "1"
+              ),
+              this.numRow(
+                "shiftHours",
+                "Shift hours per day (0 = use operating hours; e.g. 7.6)",
+                "shiftHours",
+                "0.1",
+                "0"
+              )
+            ]
+          })
+        ];
       case "sh_wtf":
         return [
           b({
@@ -294,8 +360,39 @@ export default class KioskConfig extends LightningElement {
     this.message = "";
   }
 
+  async handleGenerateDemo() {
+    if (this.generatingDemo) return;
+    this.generatingDemo = true;
+    this.demoFeedback = "";
+    try {
+      const woId = await generateDemoWorkpack({ token: this.sessionToken });
+      this.demoFeedback = "Demo workpack created. Opening…";
+      this.demoFeedbackIsError = false;
+      this.dispatchEvent(
+        new CustomEvent("opendetail", {
+          detail: { workOrderId: woId },
+          bubbles: true,
+          composed: true
+        })
+      );
+    } catch (e) {
+      this.demoFeedback = (e.body?.message || "").includes("SESSION_EXPIRED")
+        ? "Session expired. Please sign in again."
+        : "Could not generate demo workpack. Try again.";
+      this.demoFeedbackIsError = true;
+    } finally {
+      this.generatingDemo = false;
+    }
+  }
+
   handleSection(evt) {
     this.section = evt.currentTarget.dataset.key;
+  }
+
+  handleCategoryToggle(evt) {
+    const name = evt.currentTarget.dataset.name;
+    const cat = this.categories.find((c) => c.name === name);
+    this._toggled = { ...this._toggled, [name]: !(cat && cat.open) };
   }
 
   handleListToggle(evt) {
@@ -322,6 +419,15 @@ export default class KioskConfig extends LightningElement {
     const key = evt.currentTarget.dataset.key;
     this.edit((d) => {
       d[key] = !d[key];
+    });
+  }
+
+  handleNum(evt) {
+    const key = evt.currentTarget.dataset.key;
+    const v = parseFloat(evt.target.value);
+    if (!Number.isFinite(v)) return;
+    this.edit((d) => {
+      d[key] = v;
     });
   }
 

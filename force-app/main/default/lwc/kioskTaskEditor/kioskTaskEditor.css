@@ -1,0 +1,106 @@
+@import "c/kioskUi";
+
+/* form styles copied from assetReview (slotted into c-kiosk-drawer, so styled here) */
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.form-label {
+  font-size: 12px;
+  color: var(--rt-text-dim, #6b7a89);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+}
+.form-input {
+  background: var(--rt-surface, #131a22);
+  border: 1px solid var(--rt-border, #2a3744);
+  border-radius: 10px;
+  color: var(--rt-text, #f2f5f7);
+  font-size: 16px;
+  height: 44px;
+  padding: 0 14px;
+  width: 100%;
+  box-sizing: border-box;
+  outline: none;
+  font-family: inherit;
+  transition: border-color 0.15s;
+}
+.form-input:focus {
+  border-color: var(--rt-accent-2, #2e8fe6);
+}
+.form-textarea {
+  background: var(--rt-surface, #131a22);
+  border: 1px solid var(--rt-border, #2a3744);
+  border-radius: 10px;
+  color: var(--rt-text, #f2f5f7);
+  font-size: 15px;
+  padding: 10px 14px;
+  resize: vertical;
+  width: 100%;
+  box-sizing: border-box;
+  outline: none;
+  font-family: inherit;
+  transition: border-color 0.15s;
+}
+.form-textarea:focus {
+  border-color: var(--rt-accent-2, #2e8fe6);
+}
+.form-select {
+  background: var(--rt-surface, #131a22);
+  border: 1px solid var(--rt-border, #2a3744);
+  border-radius: 10px;
+  color: var(--rt-text, #f2f5f7);
+  font-size: 15px;
+  height: 44px;
+  padding: 0 12px;
+  width: 100%;
+  box-sizing: border-box;
+  outline: none;
+  cursor: pointer;
+  font-family: inherit;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236B7A89' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 32px;
+}
+.form-select:focus {
+  border-color: var(--rt-accent-2, #2e8fe6);
+}
+.form-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 0;
+}
+
+.form-row-2 > .form-group {
+  min-width: 0;
+}
+.form-input[type="datetime-local"] {
+  color-scheme: dark;
+}
+.links {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.form-error {
+  color: var(--rt-danger, #e84b4b);
+  font-size: 14px;
+  padding: 10px 12px;
+  border: 1px solid rgba(232, 75, 75, 0.4);
+  background: rgba(232, 75, 75, 0.08);
+  border-radius: 10px;
+  margin-top: 4px;
+}
+.discard-q {
+  margin-right: auto;
+  color: var(--rt-warning, #f2b441);
+  font-weight: 600;
+  align-self: center;
+}

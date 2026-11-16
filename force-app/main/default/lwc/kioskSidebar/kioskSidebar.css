@@ -208,3 +208,46 @@
   padding: 4px 0 6px;
   letter-spacing: 0.04em;
 }
+
+/* Line icons (SVG) follow the text colour of their button */
+.nav-icon svg,
+.logo-icon svg,
+.chip-avatar svg,
+.toggle-icon svg {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+}
+.nav-icon svg {
+  width: 24px;
+  height: 24px;
+}
+.logo-icon svg {
+  width: 32px;
+  height: 32px;
+}
+.chip-avatar {
+  display: inline-flex;
+  color: var(--rt-text-muted, #a6b2bd);
+}
+.chip-avatar svg {
+  width: 24px;
+  height: 24px;
+}
+.toggle-icon {
+  display: inline-flex;
+}
+.toggle-icon svg {
+  width: 18px;
+  height: 18px;
+}

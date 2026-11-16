@@ -16,7 +16,6 @@ import saveMeasurePoint from "@salesforce/apex/KioskController.saveMeasurePoint"
 import getAssetTasks from "@salesforce/apex/KioskController.getAssetTasks";
 import getAssetReviewDetail from "@salesforce/apex/KioskController.getAssetReviewDetail";
 import createAssetTask from "@salesforce/apex/KioskController.createAssetTask";
-import updateAssetTask from "@salesforce/apex/KioskController.updateAssetTask";
 import updateAssetSerial from "@salesforce/apex/KioskController.updateAssetSerial";
 import markWorkStepCompleted from "@salesforce/apex/KioskController.markWorkStepCompleted";
 import updateWorkStepStatus from "@salesforce/apex/KioskController.updateWorkStepStatus";
@@ -32,6 +31,12 @@ import getAssetFields from "@salesforce/apex/KioskController.getAssetFields";
 import saveAssetFields from "@salesforce/apex/KioskController.saveAssetFields";
 import { woStatus, woNextStep, COLORS, RANK } from "c/kioskStatus";
 import { WO_FIELDS, ASSET_FIELDS, mergeConfig } from "c/kioskConfigDefaults";
+import {
+  CAUSE_OPTIONS,
+  DELAY_OPTIONS,
+  PRIORITY_OPTIONS,
+  TASK_STATUS_OPTIONS
+} from "c/kioskTaskOptions";
 
 // Per-plan progress ring geometry (small inline donut).
 const RING_R = 18;
@@ -71,80 +76,6 @@ const ZONE_LAYOUT = [
   { left: 30, width: 18 },
   { left: 55, width: 18 },
   { left: 76, width: 18 }
-];
-
-// Cause / Delay / Priority picklists (values match the org + workOrderDetail.js exactly)
-const CAUSE_OPTIONS = [
-  { value: "", label: "— Select —" },
-  { value: "0001, Accidental Damage", label: "0001 – Accidental Damage" },
-  { value: "0003, Inadequate design", label: "0003 – Inadequate Design" },
-  { value: "0004, Fire Damage", label: "0004 – Fire Damage" },
-  { value: "0007, lubrication", label: "0007 – Lubrication" },
-  { value: "0008, maint inadequate", label: "0008 – Maint Inadequate" },
-  { value: "0009, Improper Operation", label: "0009 – Improper Operation" },
-  { value: "0010, Wear and Tear", label: "0010 – Wear and Tear" },
-  { value: "1002, Incorrect Adjustment", label: "1002 – Incorrect Adjustment" },
-  { value: "1015, Blocked", label: "1015 – Blocked" },
-  {
-    value: "1049, Charge, End Of Battery Life",
-    label: "1049 – End Of Battery Life"
-  },
-  {
-    value: "1148, Environment, Conditions",
-    label: "1148 – Environment/Conditions"
-  },
-  { value: "1350, vibration", label: "1350 – Vibration" },
-  { value: "9997, No fault found", label: "9997 – No Fault Found" },
-  { value: "9998, not known", label: "9998 – Not Known" },
-  { value: "9999, not suitable code", label: "9999 – Not Suitable Code" }
-];
-const DELAY_OPTIONS = [
-  { value: "", label: "— Select —" },
-  {
-    value: "1, Plant not in agreed condition",
-    label: "1 – Plant Not In Agreed Condition"
-  },
-  { value: "2, Permit Not Available", label: "2 – Permit Not Available" },
-  {
-    value: "3, Insufficient Capacity Available",
-    label: "3 – Insufficient Capacity Available"
-  },
-  { value: "4, Materials Not Available", label: "4 – Materials Not Available" },
-  {
-    value: "5, Correct Tooling Unavailable",
-    label: "5 – Correct Tooling Unavailable"
-  },
-  {
-    value: "6, External Labour Not Available",
-    label: "6 – External Labour Not Available"
-  },
-  { value: "7, Cranage Unavailable", label: "7 – Cranage Unavailable" },
-  {
-    value: "8, Access Staging / Equipment Unavailable",
-    label: "8 – Access/Staging Unavailable"
-  },
-  { value: "9, Task Conflicts", label: "9 – Task Conflicts" },
-  {
-    value: "10, Work Took Longer than Planned",
-    label: "10 – Work Took Longer Than Planned"
-  },
-  { value: "11, Unscheduled Work", label: "11 – Unscheduled Work" },
-  { value: "12, Inclement Weather", label: "12 – Inclement Weather" },
-  {
-    value: "13, Higher priority work took Preference",
-    label: "13 – Higher Priority Preference"
-  },
-  { value: "14, Services not Available", label: "14 – Services Not Available" },
-  { value: "16, Work Cancelled", label: "16 – Work Cancelled" }
-];
-const PRIORITY_OPTIONS = ["Low", "Medium", "High", "Critical"];
-const TASK_STATUS_OPTIONS = [
-  "New",
-  "Assigned",
-  "In Progress",
-  "Partially Completed",
-  "Completed",
-  "Closed"
 ];
 
 // Simple SVG chart geometry
@@ -249,6 +180,7 @@ export default class AssetReview extends LightningElement {
   @track measureImages = {}; // measurePointId -> base64 data URI (lazy-loaded)
   @track pendingImagePreview = null; // data URI preview of an image staged in the form
   _pendingImageBase64 = null; // raw base64 to upload on save
+  _measureSnap = null; // measure form values when the edit drawer opened
   _pendingImageName = null;
   @track tasks = [];
   @track loadingDetail = false;
@@ -286,7 +218,7 @@ export default class AssetReview extends LightningElement {
   @track isSavingTask = false;
   @track taskFeedback = "";
   @track taskFeedbackIsError = false;
-  @track taskEditId = null; // null = create, else update
+  editTask = null; // task open in c-kiosk-task-editor
   @track taskSubject = "";
   @track taskDescription = "";
   @track taskCauseCodes = "";
@@ -522,6 +454,7 @@ export default class AssetReview extends LightningElement {
       this.notesCause = d.causeCodes || "";
       this.notesDelay = d.workDelayCodes || "";
       this.notesDamage = d.damageCodes || "";
+      this._notesSnap = this._notesCodes();
       this.newNote = "";
       this.notesFeedback = "";
       this._syncNotesTa = true;
@@ -592,8 +525,14 @@ export default class AssetReview extends LightningElement {
     if (this.drawerOpen) this._loadDrawer();
   }
 
+  /** Asset the drawer edits. Unlike activeAssetId this includes the L1 root
+   *  (activeAssetId is null when the root is selected, which is the default on open). */
+  get _drawerAssetId() {
+    return this.activeAsset ? this.activeAsset.id : null;
+  }
+
   async _loadDrawer() {
-    const assetId = this.activeAsset ? this.activeAsset.id : null;
+    const assetId = this._drawerAssetId;
     this.drawerDraft = {};
     this.drawerFeedback = "";
     if (!assetId) {
@@ -606,7 +545,7 @@ export default class AssetReview extends LightningElement {
         assetId,
         fieldsJson: JSON.stringify(ASSET_FIELDS.map((f) => f[0]))
       });
-      if (assetId === this.activeAssetId) this.drawerServer = JSON.parse(raw);
+      if (assetId === this._drawerAssetId) this.drawerServer = JSON.parse(raw);
     } catch {
       this.drawerServer = [];
     }
@@ -624,7 +563,7 @@ export default class AssetReview extends LightningElement {
   }
 
   async handleDrawerSave() {
-    const assetId = this.activeAssetId;
+    const assetId = this._drawerAssetId;
     const keys = Object.keys(this.drawerDraft);
     if (!assetId || !keys.length) return;
     this.drawerSaving = true;
@@ -855,43 +794,61 @@ export default class AssetReview extends LightningElement {
   get _notesWoId() {
     return this.selectedFilterWoId || this.workOrderId;
   }
+  _notesCodes() {
+    return {
+      causeCodes: this.notesCause || "",
+      workDelayCodes: this.notesDelay || "",
+      damageCodes: this.notesDamage || ""
+    };
+  }
+  /** Sends only the new note line + changed codes; server prepends to current DB notes. */
   async handleSaveNotes() {
+    const req = { workOrderId: this._notesWoId };
+    if ((this.newNote || "").trim()) {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      const parts = (this.workerName || "XX").trim().split(" ");
+      const ini =
+        parts.length >= 2
+          ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+          : (this.workerName || "XX").substring(0, 2).toUpperCase();
+      const entry =
+        "[" +
+        ini +
+        " " +
+        pad(d.getDate()) +
+        "/" +
+        pad(d.getMonth() + 1) +
+        "/" +
+        String(d.getFullYear()).slice(-2) +
+        "]: " +
+        this.newNote.trim();
+      req.newNoteEntry = entry;
+    }
+    const cur = this._notesCodes();
+    const snap = this._notesSnap || {};
+    Object.keys(cur).forEach((k) => {
+      if (cur[k] !== (snap[k] || "")) req[k] = cur[k];
+    });
+    if (Object.keys(req).length === 1) {
+      this.notesFeedback = "Nothing to save.";
+      this.notesFeedbackIsError = false;
+      return;
+    }
     this.savingNotes = true;
     try {
-      let combined = this.woNotes;
-      if (this.newNote.trim()) {
-        const d = new Date();
-        const pad = (n) => String(n).padStart(2, "0");
-        const parts = (this.workerName || "XX").trim().split(" ");
-        const ini =
-          parts.length >= 2
-            ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
-            : (this.workerName || "XX").substring(0, 2).toUpperCase();
-        const entry =
-          "[" +
-          ini +
-          " " +
-          pad(d.getDate()) +
-          "/" +
-          pad(d.getMonth() + 1) +
-          "/" +
-          String(d.getFullYear()).slice(-2) +
-          "]: " +
-          this.newNote.trim();
-        combined = this.woNotes ? entry + "\n" + this.woNotes : entry;
-      }
-      await saveWorkOrderNotes({
-        token: this.sessionToken,
-        reqJson: JSON.stringify({
-          workOrderId: this._notesWoId,
-          supervisorNotes: combined,
-          causeCodes: this.notesCause,
-          workDelayCodes: this.notesDelay,
-          damageCodes: this.notesDamage
+      const saved = JSON.parse(
+        await saveWorkOrderNotes({
+          token: this.sessionToken,
+          reqJson: JSON.stringify(req)
         })
-      });
+      );
       this._notifyDataUpdate();
-      this.woNotes = combined;
+      this.woNotes = saved.supervisorNotes || "";
+      this.notesCause = saved.causeCodes || "";
+      this.notesDelay = saved.workDelayCodes || "";
+      this.notesDamage = saved.damageCodes || "";
+      this._notesSnap = this._notesCodes();
       this.newNote = "";
       this._syncNotesTa = true;
       this.notesFeedback = "Saved.";
@@ -1138,7 +1095,16 @@ export default class AssetReview extends LightningElement {
       const plans = (this.assetDetail.workPlans || []).map((p) => ({
         ...p,
         steps: (p.steps || []).map((s) => {
-          return s.id === stepId ? { ...s, status: "Completed" } : s;
+          return s.id === stepId
+            ? {
+                ...s,
+                status: "Completed",
+                recordedByName:
+                  s.status === "Completed"
+                    ? s.recordedByName
+                    : this.workerName || ""
+              }
+            : s;
         })
       }));
       this.assetDetail = { ...this.assetDetail, workPlans: plans };
@@ -1288,6 +1254,7 @@ export default class AssetReview extends LightningElement {
       p.measureValue != null ? String(p.measureValue) : "";
     this.editMeasureValueType = p.measureValueType || "Depth";
     this.editDefectLocation = p.defectLocation || "";
+    this._measureSnap = this._measureFields(); // diff base for a patch save
     this.measureFeedback = "";
     this._clearPendingImage();
     this.showMeasureForm = true;
@@ -1383,19 +1350,14 @@ export default class AssetReview extends LightningElement {
     if (!p) return;
     // Outcome and reading are independent: an outcome tap keeps the reading and
     // its value type, and typing a reading keeps the outcome already chosen.
-    const req = {
-      id: p.id,
-      componentName: p.componentName,
-      measureType: measureType || p.measureType || "Measure",
-      comments: p.comments,
-      reviewNotes: p.reviewNotes,
-      measureValue:
-        valueOverride !== undefined ? valueOverride : p.measureValue,
-      measureValueType: p.measureValueType || null,
-      defectLocation: p.defectLocation || null,
-      workOrderId: p.workOrderId || this.workOrderId,
-      assetId: p.assetId || null
-    };
+    // Patch save: send only what this tap changed (server writes only sent keys).
+    const req = { id: p.id };
+    if (measureType) req.measureType = measureType;
+    else if (!p.measureType) req.measureType = "Measure";
+    if (valueOverride !== undefined) req.measureValue = valueOverride;
+    if ((req.measureType || p.measureType) === "Measure" && !p.measureValueType)
+      req.measureValueType = null; // server defaults the value type to Depth
+    const shownType = req.measureType || p.measureType;
     // Show the change at once; the server round trip used to delay the tap.
     // A per-point sequence drops replies that a newer tap has overtaken.
     this._outcomeSeq = this._outcomeSeq || {};
@@ -1403,8 +1365,8 @@ export default class AssetReview extends LightningElement {
     this._outcomeSeq[id] = seq;
     this._replacePoint({
       ...p,
-      measureType: req.measureType,
-      measureValue: req.measureValue
+      measureType: shownType,
+      measureValue: valueOverride !== undefined ? valueOverride : p.measureValue
     });
     try {
       const saved = await saveMeasurePoint({
@@ -1589,6 +1551,42 @@ export default class AssetReview extends LightningElement {
   handleReviewNotesChange(evt) {
     this.editReviewNotes = evt.target.value;
   }
+  /** Measure form as the saveMeasurePoint request shape. */
+  _measureFields() {
+    const isMeasure = this.editMeasureType === "Measure";
+    return {
+      componentName: (this.editComponentName || "").trim(),
+      measureType: this.editMeasureType,
+      comments: this.editComments || null,
+      reviewNotes: this.editReviewNotes || null,
+      measureValue:
+        isMeasure && this.editMeasureValue !== ""
+          ? parseFloat(this.editMeasureValue)
+          : null,
+      measureValueType: isMeasure ? this.editMeasureValueType : null,
+      defectLocation: this.editDefectLocation || null
+    };
+  }
+
+  /** Keys that differ from the snapshot taken when the edit drawer opened. */
+  _measureChanges() {
+    const now = this._measureFields();
+    if (!this.editId || !this._measureSnap) return now;
+    const out = {};
+    Object.keys(now).forEach((k) => {
+      if (now[k] !== this._measureSnap[k]) out[k] = now[k];
+    });
+    return out;
+  }
+
+  get measureSaveDisabled() {
+    if (this.isSavingMeasure) return true;
+    if (!this.editId) return false;
+    return (
+      !this.pendingImagePreview && !Object.keys(this._measureChanges()).length
+    );
+  }
+
   handleMeasureCancel() {
     this.showMeasureForm = false;
     this.measureFeedback = "";
@@ -1599,28 +1597,33 @@ export default class AssetReview extends LightningElement {
       this._measureFb("Component Name is required.", true);
       return;
     }
+    const changes = this._measureChanges();
+    if (
+      this.editId &&
+      !Object.keys(changes).length &&
+      !this._pendingImageBase64
+    ) {
+      this.showMeasureForm = false; // nothing to save
+      return;
+    }
     this.isSavingMeasure = true;
     try {
-      const isMeasure = this.editMeasureType === "Measure";
-      const req = {
-        id: this.editId || null,
-        componentName: this.editComponentName,
-        measureType: this.editMeasureType,
-        comments: this.editComments,
-        reviewNotes: this.editReviewNotes,
-        measureValue:
-          isMeasure && this.editMeasureValue !== ""
-            ? parseFloat(this.editMeasureValue)
-            : null,
-        measureValueType: isMeasure ? this.editMeasureValueType : null,
-        defectLocation: this.editDefectLocation || null,
-        workOrderId: this.workOrderId,
-        assetId: this.activeAssetId
-      };
-      const saved = await saveMeasurePoint({
-        token: this.sessionToken,
-        reqJson: JSON.stringify(req)
-      });
+      // Edit = patch: only changed keys (server writes only sent keys). New = full record.
+      const req = this.editId
+        ? { id: this.editId, ...changes }
+        : {
+            id: null,
+            ...this._measureFields(),
+            workOrderId: this.workOrderId,
+            assetId: this.activeAssetId
+          };
+      const saved =
+        Object.keys(req).length > 1
+          ? await saveMeasurePoint({
+              token: this.sessionToken,
+              reqJson: JSON.stringify(req)
+            })
+          : this.measureSource.find((x) => x.id === this.editId);
       this._notifyDataUpdate();
 
       // Upload a staged image (camera/file) against the saved record's id.
@@ -1655,7 +1658,7 @@ export default class AssetReview extends LightningElement {
       this._recomputeWheelsetStatus();
       this.showMeasureForm = false;
       this._measureFb("Saved.", false);
-      this._loadMeasureImages(); // pick up a newly attached image, if any
+      // no image reload: an uploaded image is already in measureImages
     } catch (e) {
       const msg = e.body?.message || "";
       this._measureFb(
@@ -1708,6 +1711,8 @@ export default class AssetReview extends LightningElement {
   // Patch a field on whichever asset matches (level-2 component or a level-3 child),
   // producing new array/object refs so the reactive getters re-render.
   _patchAsset(assetId, patch) {
+    if (this.wagon && this.wagon.id === assetId)
+      this.wagon = { ...this.wagon, ...patch };
     this.wheelsets = this.wheelsets.map((w) => {
       if (w.id === assetId) return { ...w, ...patch };
       if (w.children && w.children.some((c) => c.id === assetId)) {
@@ -1724,7 +1729,6 @@ export default class AssetReview extends LightningElement {
 
   // ─── Task form (create + edit) ───────────────────────────────────────────
   _resetTaskForm() {
-    this.taskEditId = null;
     this.taskSubject = "";
     this.taskDescription = "";
     this.taskCauseCodes = "";
@@ -1767,29 +1771,29 @@ export default class AssetReview extends LightningElement {
     this.tile = {};
   }
 
+  // Edit an existing task (PM02 or raised) in c-kiosk-task-editor: one Save,
+  // only changed fields sent (saveTaskChanges). The PM02 drawer is create-only.
   handleEditTask(evt) {
     evt.stopPropagation(); // don't trigger the card's WO-filter click
     const id = evt.currentTarget.dataset.taskId;
-    const t = this.tasks.find((x) => x.id === id);
-    if (!t) return;
-    this.taskEditId = t.id;
-    this.taskSubject = t.subject || "";
-    this.taskDescription = t.description || "";
-    this.taskCauseCodes = t.causeCodes || "";
-    this.taskDelayCodes = t.workDelayCodes || "";
-    // StartDate comes back as ISO; trim to yyyy-MM-ddThh:mm for datetime-local input
-    this.taskStartDate = t.startDate ? this._toLocalInput(t.startDate) : "";
-    this.taskComponent = t.component || "";
-    this.taskDurationHours =
-      t.durationHours != null ? String(t.durationHours) : "";
-    this.taskPriority = t.priority || "Medium";
-    this.taskStatus = t.status || "New";
-    this.taskComments = t.comments || "";
-    this.taskFeedback = "";
-    this.showTaskForm = true;
-    // LWC does not reliably reflect a bound `value` onto a <textarea>'s displayed text,
-    // so push the preloaded Description/Comments into the DOM after the form renders.
-    this._syncTaskTextareas = true;
+    const t =
+      this.tasks.find((x) => x.id === id) ||
+      this.raised.find((x) => x.id === id);
+    if (t) this.editTask = t;
+  }
+
+  handleTaskEditorSaved(evt) {
+    const fresh = evt.detail?.row;
+    if (!fresh) return;
+    const swap = (list) =>
+      list.map((x) => (x.id === fresh.id ? { ...x, ...fresh } : x));
+    this.tasks = swap(this.tasks);
+    this.raised = swap(this.raised);
+    this._notifyDataUpdate();
+  }
+
+  handleTaskEditorClose() {
+    this.editTask = null;
   }
 
   renderedCallback() {
@@ -1802,13 +1806,6 @@ export default class AssetReview extends LightningElement {
       this._syncNotesTa = false;
       const ta = this.template.querySelector('[data-id="newNote"]');
       if (ta) ta.value = this.newNote;
-    }
-    if (this._syncTaskTextareas) {
-      this._syncTaskTextareas = false;
-      const desc = this.template.querySelector('[data-id="taskDescription"]');
-      const comm = this.template.querySelector('[data-id="taskComments"]');
-      if (desc) desc.value = this.taskDescription;
-      if (comm) comm.value = this.taskComments;
     }
     if (this._syncMeasureTextareas) {
       this._syncMeasureTextareas = false;
@@ -1871,7 +1868,6 @@ export default class AssetReview extends LightningElement {
     this.isSavingTask = true;
     try {
       const req = {
-        id: this.taskEditId || null,
         workOrderId: this.workOrderId,
         assetId: this.activeAssetId,
         subject: this.taskSubject.trim(),
@@ -1890,23 +1886,13 @@ export default class AssetReview extends LightningElement {
         status: this.taskStatus || null,
         comments: this.taskComments || null
       };
-      const saved = this.taskEditId
-        ? await updateAssetTask({
-            token: this.sessionToken,
-            reqJson: JSON.stringify(req)
-          })
-        : await createAssetTask({
-            token: this.sessionToken,
-            reqJson: JSON.stringify(req)
-          });
+      const saved = await createAssetTask({
+        token: this.sessionToken,
+        reqJson: JSON.stringify(req)
+      });
       this._notifyDataUpdate();
-      if (this.taskEditId) {
-        this.tasks = this.tasks.map((t) => (t.id === saved.id ? saved : t));
-        this._taskFb("Task updated.", false);
-      } else {
-        this.tasks = [saved, ...this.tasks];
-        this._taskFb("PM02 task created.", false);
-      }
+      this.tasks = [saved, ...this.tasks];
+      this._taskFb("PM02 task created.", false);
       this.showTaskForm = false;
     } catch (e) {
       const msg = e.body?.message || "";
@@ -1918,17 +1904,6 @@ export default class AssetReview extends LightningElement {
       );
     } finally {
       this.isSavingTask = false;
-    }
-  }
-
-  // Convert an ISO datetime to the value a datetime-local input expects (yyyy-MM-ddThh:mm), in local time.
-  _toLocalInput(iso) {
-    try {
-      const d = new Date(iso);
-      const pad = (n) => String(n).padStart(2, "0");
-      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    } catch {
-      return "";
     }
   }
 
@@ -2577,7 +2552,7 @@ export default class AssetReview extends LightningElement {
     }));
   }
   get taskFormHeading() {
-    return this.taskEditId ? "Edit PM02 Task" : "New PM02 Task";
+    return "New PM02 Task";
   }
 
   // Overview/detail panels follow the active asset (level-3 child if drilled, else the component).
@@ -2624,14 +2599,14 @@ export default class AssetReview extends LightningElement {
     return this.editId ? "Edit measure" : "New measure";
   }
   get taskDrawerTitle() {
-    return this.taskEditId ? "Edit task" : "New task";
+    return "New task";
   }
   get addPartSaveLabel() {
     return this.consuming ? "Adding…" : "Add part";
   }
   get taskSaveLabel() {
     if (this.isSavingTask) return "Saving…";
-    return this.taskEditId ? "Update Task" : "Create PM02 Task";
+    return "Create PM02 Task";
   }
   get serialSaveLabel() {
     return this.savingSerial ? "Saving…" : "Save";

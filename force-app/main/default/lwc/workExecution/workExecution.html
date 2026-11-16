@@ -208,6 +208,7 @@
                       class="form-textarea"
                       rows="3"
                       placeholder="Observations, findings…"
+                      data-id="editComments"
                       value={editComments}
                       oninput={handleCommentsChange}
                       onkeydown={handleInputKeydown}
@@ -223,6 +224,7 @@
                       class="form-textarea"
                       rows="2"
                       placeholder="Notes for supervisor review…"
+                      data-id="editReviewNotes"
                       value={editReviewNotes}
                       oninput={handleReviewNotesChange}
                       onkeydown={handleInputKeydown}
@@ -243,7 +245,7 @@
                     <button
                       class="k-btn k-btn--primary"
                       onclick={handleFormSave}
-                      disabled={isSaving}
+                      disabled={saveDisabled}
                     >
                       {saveBtnLabel}
                     </button>
@@ -296,6 +298,11 @@
                         <p class="point-comments">{pt.comments}</p>
                       </template>
                       <span class="point-date">{pt.formattedDate}</span>
+                      <template lwc:if={pt.recordedByName}>
+                        <span class="point-by"
+                          >Recorded by {pt.recordedByName}</span
+                        >
+                      </template>
                     </div>
                   </template>
                 </template>

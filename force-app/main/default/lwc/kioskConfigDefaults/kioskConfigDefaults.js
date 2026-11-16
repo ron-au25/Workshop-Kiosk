@@ -77,12 +77,21 @@ export function defaults() {
     wpOps: true,
     wpTime: true,
     wpRaised: true,
-    wpView: "list"
+    wpView: "list",
+    targetFloorDays: 5,
+    queueHorizonDays: 14,
+    shiftHours: 0
   };
 }
 
 const LISTS = ["assetTile", "woTile", "wpTile", "wpRings"];
 const BOOLS = ["wtFilter", "wpNext", "wpOps", "wpTime", "wpRaised"];
+// numeric keys: [min, max]
+const NUMS = {
+  targetFloorDays: [1, 60],
+  queueHorizonDays: [1, 60],
+  shiftHours: [0, 24]
+};
 const ENUMS = {
   wpProgress: ["open", "collapsed", "off"],
   wpView: ["list", "board"]
@@ -115,6 +124,18 @@ export function mergeConfig(saved) {
   Object.keys(ENUMS).forEach((k) => {
     if (ENUMS[k].includes(src[k])) {
       out[k] = src[k];
+    }
+  });
+  Object.keys(NUMS).forEach((k) => {
+    const v = Number(src[k]);
+    if (
+      src[k] !== null &&
+      src[k] !== "" &&
+      Number.isFinite(v) &&
+      v >= NUMS[k][0] &&
+      v <= NUMS[k][1]
+    ) {
+      out[k] = v;
     }
   });
   const d = src.assetDrawer;

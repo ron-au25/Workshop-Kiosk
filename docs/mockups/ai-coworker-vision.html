@@ -1,0 +1,1306 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Workshop Kiosk — AI Co-worker Vision</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --rt-bg: #0b0f14;
+        --rt-surface: #131a22;
+        --rt-surface-2: #1b2530;
+        --rt-surface-3: #243040;
+        --rt-border: #2a3744;
+        --rt-text: #f2f5f7;
+        --rt-text-muted: #a6b2bd;
+        --rt-text-dim: #6b7a89;
+        --rt-accent: #e25822;
+        --rt-accent-hover: #f06a2a;
+        --rt-accent-2: #2e8fe6;
+        --rt-success: #21c07a;
+        --rt-warning: #f2b441;
+        --rt-danger: #e84b4b;
+        --rt-critical: #ff3b3b;
+        --rt-radius: 14px;
+        --rt-radius-sm: 8px;
+        --rt-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        --rt-shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.3);
+        --font:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+          Arial, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        -webkit-tap-highlight-color: transparent;
+      }
+      html,
+      body {
+        background: var(--rt-bg);
+        color: var(--rt-text);
+        font-family: var(--font);
+        min-height: 100vh;
+        font-size: 16px;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 24px 16px 80px;
+      }
+
+      /* ---------- App frame ---------- */
+      .frame {
+        width: 100%;
+        max-width: 1120px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .logo {
+        width: 46px;
+        height: 46px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, var(--rt-accent), #a9502d);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 22px;
+        color: #fff;
+        letter-spacing: -1px;
+        box-shadow: var(--rt-shadow-sm);
+      }
+      .brand h1 {
+        font-size: 19px;
+        font-weight: 700;
+        letter-spacing: -0.2px;
+      }
+      .brand p {
+        font-size: 13px;
+        color: var(--rt-text-muted);
+        margin-top: 2px;
+      }
+      .tagpill {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--rt-accent);
+        border: 1px solid var(--rt-btn-form-border, #4a3a33);
+        background: rgba(226, 88, 34, 0.08);
+        padding: 5px 12px;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+
+      /* ---------- Persona hub ---------- */
+      .hub-intro {
+        text-align: center;
+        margin: 14px 0 6px;
+      }
+      .hub-intro h2 {
+        font-size: 30px;
+        font-weight: 800;
+        letter-spacing: -0.6px;
+        line-height: 1.15;
+      }
+      .hub-intro h2 .accent {
+        color: var(--rt-accent);
+      }
+      .hub-intro p {
+        color: var(--rt-text-muted);
+        font-size: 16px;
+        max-width: 680px;
+        margin: 12px auto 0;
+        line-height: 1.5;
+      }
+
+      .persona-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+        margin-top: 10px;
+      }
+      .persona {
+        background: var(--rt-surface);
+        border: 1px solid var(--rt-border);
+        border-radius: var(--rt-radius);
+        padding: 22px;
+        cursor: pointer;
+        transition:
+          transform 0.15s,
+          border-color 0.15s,
+          background 0.15s;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-height: 190px;
+      }
+      .persona:hover {
+        transform: translateY(-3px);
+        border-color: var(--rt-accent);
+        background: var(--rt-surface-2);
+      }
+      .persona .pico {
+        font-size: 30px;
+      }
+      .persona h3 {
+        font-size: 20px;
+        font-weight: 700;
+      }
+      .persona .role {
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.8px;
+        color: var(--rt-accent);
+      }
+      .persona p {
+        font-size: 14px;
+        color: var(--rt-text-muted);
+        line-height: 1.45;
+        flex: 1;
+      }
+      .persona .go {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--rt-text);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .persona .go .arrow {
+        color: var(--rt-accent);
+        transition: transform 0.15s;
+      }
+      .persona:hover .go .arrow {
+        transform: translateX(4px);
+      }
+
+      .ml-banner {
+        margin-top: 2px;
+        background: linear-gradient(
+          135deg,
+          var(--rt-surface-2),
+          var(--rt-surface)
+        );
+        border: 1px solid var(--rt-border);
+        border-radius: var(--rt-radius);
+        padding: 18px 22px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        cursor: pointer;
+        transition: border-color 0.15s;
+      }
+      .ml-banner:hover {
+        border-color: var(--rt-accent-2);
+      }
+      .ml-banner .mltxt h3 {
+        font-size: 17px;
+        font-weight: 700;
+        margin-bottom: 4px;
+      }
+      .ml-banner .mltxt p {
+        font-size: 13px;
+        color: var(--rt-text-muted);
+      }
+      .ml-banner .mlgo {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--rt-accent-2);
+        white-space: nowrap;
+      }
+
+      .hub-foot {
+        text-align: center;
+        color: var(--rt-text-dim);
+        font-size: 12px;
+        margin-top: 8px;
+        line-height: 1.5;
+      }
+
+      /* ---------- Scene view ---------- */
+      .scene-wrap {
+        display: none;
+      }
+      .scene-wrap.active {
+        display: block;
+      }
+
+      .scene-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        margin-bottom: 4px;
+        flex-wrap: wrap;
+      }
+      .back-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+        background: var(--rt-surface-2);
+        border: 1px solid var(--rt-border);
+        border-radius: 999px;
+        padding: 9px 16px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--rt-text);
+        transition: background 0.15s;
+      }
+      .back-btn:hover {
+        background: var(--rt-surface-3);
+      }
+      .scene-title {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .scene-title .st-ico {
+        font-size: 24px;
+      }
+      .scene-title h2 {
+        font-size: 22px;
+        font-weight: 800;
+        letter-spacing: -0.3px;
+      }
+      .scene-title p {
+        font-size: 13px;
+        color: var(--rt-text-muted);
+        margin-top: 2px;
+      }
+
+      /* step pager */
+      .pager {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 16px 0 0;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+      .dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--rt-surface-3);
+        transition:
+          background 0.2s,
+          width 0.2s;
+      }
+      .dot.on {
+        background: var(--rt-accent);
+        width: 26px;
+        border-radius: 6px;
+      }
+
+      /* kiosk device */
+      .device {
+        margin: 16px auto 0;
+        width: 100%;
+        max-width: 980px;
+        background: var(--rt-surface);
+        border: 1px solid var(--rt-border);
+        border-radius: 20px;
+        box-shadow: var(--rt-shadow);
+        overflow: hidden;
+      }
+      .device-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 18px;
+        background: var(--rt-surface-2);
+        border-bottom: 1px solid var(--rt-border);
+        font-size: 13px;
+        color: var(--rt-text-muted);
+      }
+      .device-bar .wo {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .device-bar .wo b {
+        color: var(--rt-text);
+        font-weight: 700;
+      }
+      .device-bar .worker {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .av {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: var(--rt-surface-3);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--rt-text);
+      }
+
+      .device-body {
+        padding: 22px;
+        min-height: 420px;
+        position: relative;
+      }
+
+      /* chips / badges */
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 999px;
+      }
+      .b-ok {
+        background: rgba(33, 192, 122, 0.15);
+        color: var(--rt-success);
+      }
+      .b-warn {
+        background: rgba(242, 180, 65, 0.15);
+        color: var(--rt-warning);
+      }
+      .b-crit {
+        background: rgba(232, 75, 75, 0.15);
+        color: var(--rt-danger);
+      }
+      .b-ai {
+        background: rgba(46, 143, 230, 0.15);
+        color: var(--rt-accent-2);
+      }
+
+      /* assistant bubble */
+      .assist {
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+        background: var(--rt-surface-2);
+        border: 1px solid var(--rt-border);
+        border-left: 3px solid var(--rt-accent-2);
+        border-radius: 12px;
+        padding: 14px 16px;
+        margin-bottom: 14px;
+      }
+      .assist .orb {
+        flex: none;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 30% 30%, #4fa8ff, #1e5fa8);
+        box-shadow: 0 0 0 3px rgba(46, 143, 230, 0.18);
+        position: relative;
+      }
+      .assist .orb::after {
+        content: "";
+        position: absolute;
+        inset: 9px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.85);
+      }
+      .assist .atext {
+        font-size: 15px;
+        line-height: 1.5;
+      }
+      .assist .atext .lead {
+        font-weight: 700;
+        color: var(--rt-accent-2);
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        display: block;
+        margin-bottom: 4px;
+      }
+      .assist.warn {
+        border-left-color: var(--rt-warning);
+      }
+      .assist.warn .lead {
+        color: var(--rt-warning);
+      }
+      .assist.crit {
+        border-left-color: var(--rt-danger);
+      }
+      .assist.crit .lead {
+        color: var(--rt-danger);
+      }
+      .assist.ok {
+        border-left-color: var(--rt-success);
+      }
+      .assist.ok .lead {
+        color: var(--rt-success);
+      }
+
+      /* worker voice line */
+      .voiceline {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        justify-content: flex-end;
+        margin-bottom: 14px;
+      }
+      .voiceline .vbubble {
+        background: var(--rt-surface-3);
+        border-radius: 12px 12px 2px 12px;
+        padding: 12px 16px;
+        font-size: 15px;
+        max-width: 78%;
+        line-height: 1.45;
+      }
+      .voiceline .mic {
+        flex: none;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: var(--rt-accent);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 15px;
+      }
+      .wave {
+        display: inline-flex;
+        gap: 3px;
+        align-items: flex-end;
+        height: 16px;
+      }
+      .wave span {
+        width: 3px;
+        background: var(--rt-accent);
+        border-radius: 2px;
+        animation: wv 1s infinite ease-in-out;
+      }
+      .wave span:nth-child(2) {
+        animation-delay: 0.15s;
+      }
+      .wave span:nth-child(3) {
+        animation-delay: 0.3s;
+      }
+      .wave span:nth-child(4) {
+        animation-delay: 0.45s;
+      }
+      .wave span:nth-child(5) {
+        animation-delay: 0.6s;
+      }
+      @keyframes wv {
+        0%,
+        100% {
+          height: 4px;
+        }
+        50% {
+          height: 16px;
+        }
+      }
+
+      /* captured form card */
+      .capture {
+        background: var(--rt-surface);
+        border: 1px solid var(--rt-border);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .capture .cap-h {
+        padding: 12px 16px;
+        background: var(--rt-surface-2);
+        border-bottom: 1px solid var(--rt-border);
+        font-size: 13px;
+        color: var(--rt-text-muted);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .cap-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 13px 16px;
+        border-bottom: 1px solid var(--rt-border);
+        gap: 12px;
+      }
+      .cap-row:last-child {
+        border-bottom: none;
+      }
+      .cap-row .lbl {
+        font-size: 13px;
+        color: var(--rt-text-muted);
+      }
+      .cap-row .val {
+        font-size: 15px;
+        font-weight: 600;
+        text-align: right;
+      }
+      .cap-row .val .auto {
+        font-size: 11px;
+        color: var(--rt-accent-2);
+        font-weight: 700;
+        margin-left: 8px;
+      }
+      .fade-auto {
+        animation: fadeAuto 0.5s ease both;
+      }
+      @keyframes fadeAuto {
+        from {
+          opacity: 0;
+          transform: translateX(8px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+
+      /* checklist */
+      .checklist {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .ck {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 13px 15px;
+        background: var(--rt-surface);
+        border: 1px solid var(--rt-border);
+        border-radius: 10px;
+      }
+      .ck .box {
+        width: 24px;
+        height: 24px;
+        border-radius: 7px;
+        border: 2px solid var(--rt-border);
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+      }
+      .ck.done .box {
+        background: var(--rt-success);
+        border-color: var(--rt-success);
+        color: #06281a;
+      }
+      .ck.flag {
+        border-color: var(--rt-warning);
+        background: rgba(242, 180, 65, 0.06);
+      }
+      .ck.flag .box {
+        border-color: var(--rt-warning);
+        color: var(--rt-warning);
+      }
+      .ck .cklbl {
+        font-size: 15px;
+        font-weight: 600;
+        flex: 1;
+      }
+      .ck .cksub {
+        font-size: 12px;
+        color: var(--rt-text-muted);
+      }
+      .ck.done .cklbl {
+        color: var(--rt-text-muted);
+      }
+
+      /* KPI tiles */
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+      .kpi {
+        background: var(--rt-surface);
+        border: 1px solid var(--rt-border);
+        border-radius: 12px;
+        padding: 14px;
+      }
+      .kpi .n {
+        font-size: 26px;
+        font-weight: 800;
+        letter-spacing: -0.5px;
+      }
+      .kpi .k {
+        font-size: 12px;
+        color: var(--rt-text-muted);
+        margin-top: 3px;
+      }
+      .kpi.warn .n {
+        color: var(--rt-warning);
+      }
+      .kpi.crit .n {
+        color: var(--rt-danger);
+      }
+      .kpi.ok .n {
+        color: var(--rt-success);
+      }
+
+      /* list rows (supervisor/planner) */
+      .rows {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 14px 16px;
+        background: var(--rt-surface);
+        border: 1px solid var(--rt-border);
+        border-radius: 10px;
+      }
+      .row .rbar {
+        width: 4px;
+        align-self: stretch;
+        border-radius: 4px;
+        background: var(--rt-border);
+        flex: none;
+      }
+      .row.r-crit .rbar {
+        background: var(--rt-danger);
+      }
+      .row.r-warn .rbar {
+        background: var(--rt-warning);
+      }
+      .row.r-ok .rbar {
+        background: var(--rt-success);
+      }
+      .row .rmain {
+        flex: 1;
+      }
+      .row .rmain .rt {
+        font-size: 15px;
+        font-weight: 700;
+      }
+      .row .rmain .rs {
+        font-size: 13px;
+        color: var(--rt-text-muted);
+        margin-top: 2px;
+      }
+      .row .rright {
+        text-align: right;
+        font-size: 13px;
+        color: var(--rt-text-muted);
+        white-space: nowrap;
+      }
+
+      /* progress bar */
+      .prog {
+        height: 8px;
+        background: var(--rt-surface-3);
+        border-radius: 5px;
+        overflow: hidden;
+        margin-top: 8px;
+      }
+      .prog i {
+        display: block;
+        height: 100%;
+        background: var(--rt-accent);
+        border-radius: 5px;
+      }
+
+      /* mini bar chart */
+      .bars {
+        display: flex;
+        align-items: flex-end;
+        gap: 10px;
+        height: 130px;
+        padding: 8px 0;
+      }
+      .bars .barcol {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        justify-content: flex-end;
+        height: 100%;
+      }
+      .bars .bar {
+        width: 100%;
+        max-width: 46px;
+        background: var(--rt-accent-2);
+        border-radius: 6px 6px 0 0;
+      }
+      .bars .bar.hi {
+        background: var(--rt-danger);
+      }
+      .bars .bar.md {
+        background: var(--rt-warning);
+      }
+      .bars .blab {
+        font-size: 11px;
+        color: var(--rt-text-muted);
+      }
+
+      /* brief card */
+      .brief {
+        background: var(--rt-surface);
+        border: 1px solid var(--rt-border);
+        border-radius: 12px;
+        padding: 18px;
+      }
+      .brief h4 {
+        font-size: 15px;
+        margin-bottom: 10px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .brief ul {
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 11px;
+      }
+      .brief li {
+        display: flex;
+        gap: 11px;
+        font-size: 14px;
+        line-height: 1.45;
+        color: var(--rt-text);
+      }
+      .brief li .ib {
+        flex: none;
+        font-size: 15px;
+        margin-top: 1px;
+      }
+
+      .section-note {
+        font-size: 13px;
+        color: var(--rt-text-dim);
+        text-align: center;
+        margin-top: 14px;
+        line-height: 1.5;
+      }
+
+      /* nav buttons */
+      .scene-nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 18px;
+        gap: 12px;
+      }
+      .nav-btn {
+        cursor: pointer;
+        border: none;
+        font-family: var(--font);
+        font-weight: 700;
+        font-size: 15px;
+        padding: 13px 26px;
+        border-radius: 999px;
+        transition:
+          filter 0.15s,
+          background 0.15s;
+        color: #fff;
+        background: var(--rt-accent);
+      }
+      .nav-btn:hover {
+        background: var(--rt-accent-hover);
+      }
+      .nav-btn.ghost {
+        background: var(--rt-surface-2);
+        color: var(--rt-text);
+        border: 1px solid var(--rt-border);
+      }
+      .nav-btn.ghost:hover {
+        background: var(--rt-surface-3);
+      }
+      .nav-btn:disabled {
+        opacity: 0.35;
+        cursor: default;
+      }
+
+      .step {
+        display: none;
+        animation: stepIn 0.35s ease both;
+      }
+      .step.active {
+        display: block;
+      }
+      @keyframes stepIn {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+
+      .caption {
+        background: rgba(46, 143, 230, 0.07);
+        border: 1px solid rgba(46, 143, 230, 0.25);
+        border-radius: 10px;
+        padding: 12px 15px;
+        margin-bottom: 16px;
+        font-size: 13.5px;
+        color: var(--rt-text-muted);
+        line-height: 1.5;
+      }
+      .caption b {
+        color: var(--rt-text);
+      }
+
+      @media (max-width: 760px) {
+        .persona-grid {
+          grid-template-columns: 1fr;
+        }
+        .kpis {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .hub-intro h2 {
+          font-size: 24px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="frame">
+      <!-- Topbar -->
+      <div class="topbar">
+        <div class="brand">
+          <div class="logo">RT</div>
+          <div>
+            <h1>Workshop Kiosk — AI Co-worker</h1>
+            <p>Rio Tinto Rail · wagon inspection · vision mockup</p>
+          </div>
+        </div>
+        <div class="tagpill">● Concept walkthrough — illustrative only</div>
+      </div>
+
+      <!-- ============ HUB ============ -->
+      <div id="hub">
+        <div class="hub-intro">
+          <h2>
+            From a form you fill in<br />to an
+            <span class="accent">AI co-worker</span> that guides, watches &amp;
+            records
+          </h2>
+          <p>
+            One assistant, three faces. It listens to the worker, keeps watch
+            for the supervisor, and forecasts for the planner — riding on the
+            kiosk, agent and measure data you already have. Pick a role to step
+            through it.
+          </p>
+        </div>
+
+        <div class="persona-grid">
+          <div class="persona" onclick="openScene('worker')">
+            <div class="pico">🔧</div>
+            <div class="role">On the floor</div>
+            <h3>Worker — guided inspection</h3>
+            <p>
+              Talks instead of types. Gets told what to check next, warned on
+              odd readings, and caught before missing a step.
+            </p>
+            <div class="go">Step through <span class="arrow">→</span></div>
+          </div>
+          <div class="persona" onclick="openScene('super')">
+            <div class="pico">🗼</div>
+            <div class="role">Watchtower</div>
+            <h3>Supervisor — live oversight</h3>
+            <p>
+              The whole shift in one sentence. Problems surfaced before they're
+              asked. Admin drafted from a spoken note.
+            </p>
+            <div class="go">Step through <span class="arrow">→</span></div>
+          </div>
+          <div class="persona" onclick="openScene('planner')">
+            <div class="pico">📈</div>
+            <div class="role">Forecaster</div>
+            <h3>Planner — what won't finish</h3>
+            <p>
+              At-risk work orders named early. The right person suggested for a
+              job. The shutdown retro writing itself.
+            </p>
+            <div class="go">Step through <span class="arrow">→</span></div>
+          </div>
+        </div>
+
+        <div class="ml-banner" onclick="openScene('ml')">
+          <div class="mltxt">
+            <h3>🧠 The deeper layer — learning from everything captured</h3>
+            <p>
+              Predict wear before it fails · see defects in photos · every
+              shutdown makes the next one smarter.
+            </p>
+          </div>
+          <div class="mlgo">Explore →</div>
+        </div>
+
+        <p class="hub-foot">
+          Built on what already exists: the Agentforce supervisor agent, the
+          rich-answer channel, PDF→measure extraction, and your growing
+          measure-point history.
+        </p>
+      </div>
+
+      <!-- ============ SCENES ============ -->
+      <div id="sceneHost"></div>
+    </div>
+
+    <script>
+      /* ---------------- Scene definitions ---------------- */
+      const SCENES = {
+        worker: {
+          ico: "🔧",
+          title: "Worker — guided inspection",
+          sub: "Wagon B20020 · WO 00010070 · wheelset inspection",
+          steps: [
+            {
+              cap: "Opening the work order, the assistant gives a <b>plain-language brief</b> — unprompted — from this wagon's history and the workpack PDF.",
+              html: `
+          <div class="assist">
+            <div class="orb"></div>
+            <div class="atext"><span class="lead">Pre-work brief · auto</span>
+              Morning Jake. This is wagon <b>B20020</b> — 4 wheelsets, 2 hrs planned.
+              Last inspection flagged <b>wheelset 2 flange wear</b> trending up. The coupler on this type fails more than most, so give it a close look.
+              Full workpack is loaded if you need a spec.
+            </div>
+          </div>
+          <div class="checklist">
+            <div class="ck"><div class="box"></div><div><div class="cklbl">Wheelset 1 — flange, tread, bearing</div><div class="cksub">Not started</div></div></div>
+            <div class="ck flag"><div class="box">!</div><div><div class="cklbl">Wheelset 2 — watch flange wear</div><div class="cksub">History: trending toward limit</div></div></div>
+            <div class="ck"><div class="box"></div><div><div class="cklbl">Wheelset 3 · Wheelset 4</div><div class="cksub">Not started</div></div></div>
+            <div class="ck"><div class="box"></div><div><div class="cklbl">Coupler &amp; brake</div><div class="cksub">Not started</div></div></div>
+          </div>`
+            },
+            {
+              cap: "The worker just <b>talks</b>. No typing, gloves on, standing at the wagon.",
+              html: `
+          <div class="assist"><div class="orb"></div><div class="atext"><span class="lead">Listening…</span> Go ahead — describe what you find and I'll record it.</div></div>
+          <div class="voiceline">
+            <div class="vbubble">"Wheelset one, flange is worn, reading thirty-two mil… tread's fine, bearing's good. Mark the flange as attention."
+              <div class="wave" style="margin-top:8px"><span></span><span></span><span></span><span></span><span></span></div>
+            </div>
+            <div class="mic">🎙</div>
+          </div>`
+            },
+            {
+              cap: "The assistant <b>turns speech into structured records</b> — measure value, outcome, damage code and a drafted note. The worker confirms with one tap.",
+              html: `
+          <div class="assist ok"><div class="orb"></div><div class="atext"><span class="lead">Captured — tap to confirm</span> I've recorded this against Wheelset 1. Check it looks right.</div></div>
+          <div class="capture">
+            <div class="cap-h"><span>Measure point · Wheelset 1 — Flange</span><span class="badge b-ai">🎙 from voice</span></div>
+            <div class="cap-row"><span class="lbl">Measure value</span><span class="val fade-auto">32.0 mm <span class="auto">auto</span></span></div>
+            <div class="cap-row"><span class="lbl">Value type</span><span class="val fade-auto">Width <span class="auto">auto</span></span></div>
+            <div class="cap-row"><span class="lbl">Outcome</span><span class="val fade-auto"><span class="badge b-warn">Attention Required</span></span></div>
+            <div class="cap-row"><span class="lbl">Damage code</span><span class="val fade-auto">WHL-FLG-WEAR <span class="auto">matched</span></span></div>
+            <div class="cap-row"><span class="lbl">Note (drafted)</span><span class="val fade-auto" style="max-width:320px">"Flange wear 32mm, within attention band. Tread &amp; bearing OK."</span></div>
+          </div>`
+            },
+            {
+              cap: "As the reading lands, the assistant <b>checks it against history in real time</b> — a second set of eyes.",
+              html: `
+          <div class="assist warn"><div class="orb"></div><div class="atext"><span class="lead">Heads up</span>
+            32mm is <b>above the normal band</b> for this flange (usual 24–29mm) and it's up 3mm since the last inspection. Still inside the attention limit, but it's trending toward scrap — worth a photo so the trend is on record.</div>
+          </div>
+          <div class="bars">
+            <div class="barcol"><div class="bar" style="height:48%"></div><div class="blab">Jan 25</div></div>
+            <div class="barcol"><div class="bar" style="height:56%"></div><div class="blab">Apr</div></div>
+            <div class="barcol"><div class="bar md" style="height:70%"></div><div class="blab">Aug</div></div>
+            <div class="barcol"><div class="bar hi" style="height:88%"></div><div class="blab">Today</div></div>
+          </div>
+          <div style="text-align:center;font-size:12px;color:var(--rt-text-dim);margin-top:4px">Flange wear (mm) · scrap limit 36mm</div>`
+            },
+            {
+              cap: "Before sign-off, the assistant <b>catches what's missing</b> — nothing slips through.",
+              html: `
+          <div class="assist crit"><div class="orb"></div><div class="atext"><span class="lead">Not ready to sign off</span>
+            Two things before you close this out:</div>
+          </div>
+          <div class="checklist">
+            <div class="ck done"><div class="box">✓</div><div><div class="cklbl">Wheelsets 1–4 recorded</div><div class="cksub">All four done</div></div></div>
+            <div class="ck flag"><div class="box">!</div><div><div class="cklbl">Brake measure — not recorded</div><div class="cksub">On the workpack, no reading yet</div></div></div>
+            <div class="ck flag"><div class="box">!</div><div><div class="cklbl">Wheelset 2 marked OK — but value is in scrap range</div><div class="cksub">You entered 37mm · scrap limit 36mm — confirm or re-check</div></div></div>
+          </div>
+          <div class="section-note">The worker stays in control — the assistant removes friction and prevents the costly miss, it never signs off for them.</div>`
+            },
+            {
+              cap: "Anytime, the worker can <b>ask the workpack itself</b> — grounded in this document, not a generic manual.",
+              html: `
+          <div class="voiceline"><div class="vbubble">"What's the torque spec for this coupler?"</div><div class="mic">🎙</div></div>
+          <div class="assist"><div class="orb"></div><div class="atext"><span class="lead">From workpack PDF · p.14</span>
+            Coupler shank bolts: <b>620–680 Nm</b>, torqued in a star pattern, re-check after 15 min.
+            <div style="margin-top:8px"><span class="badge b-ai">📄 B20020-TAG-47-RD-86.pdf</span></div></div>
+          </div>
+          <div class="section-note">Same retrieval that already powers your Knowledge FAQ topic — pointed at the worker's own loaded workpack.</div>`
+            }
+          ]
+        },
+
+        super: {
+          ico: "🗼",
+          title: "Supervisor — live oversight",
+          sub: "Barton St workshop · day shift",
+          steps: [
+            {
+              cap: "The supervisor opens the agent and asks for the shift. It answers with <b>one sentence, then the detail</b>.",
+              html: `
+          <div class="voiceline"><div class="vbubble">"Brief me on the shift."</div><div class="mic">🎙</div></div>
+          <div class="assist"><div class="orb"></div><div class="atext"><span class="lead">Shift brief · 11:40</span>
+            <b>3 wagons behind plan, 2 scrap measures not yet actioned, one crew blocked waiting on parts.</b> Everything else is tracking.</div>
+          </div>
+          <div class="kpis">
+            <div class="kpi"><div class="n">18</div><div class="k">Work orders today</div></div>
+            <div class="kpi ok"><div class="n">11</div><div class="k">Complete</div></div>
+            <div class="kpi warn"><div class="n">3</div><div class="k">Behind plan</div></div>
+            <div class="kpi crit"><div class="n">2</div><div class="k">Scrap — not actioned</div></div>
+          </div>`
+            },
+            {
+              cap: "It <b>flags problems before they're asked</b> — pattern-spotting across the shift and history.",
+              html: `
+          <div class="assist warn"><div class="orb"></div><div class="atext"><span class="lead">Worth your attention</span> Three things I'd raise:</div></div>
+          <div class="rows">
+            <div class="row r-crit"><div class="rbar"></div><div class="rmain"><div class="rt">Wagon 4071 — wheelset scrap, 3rd time this quarter</div><div class="rs">Same component, same crew bay. Possible process issue, not just the part.</div></div><div class="rright">repeat</div></div>
+            <div class="row r-warn"><div class="rbar"></div><div class="rmain"><div class="rt">Crew B blocked 40 min — awaiting brake parts</div><div class="rs">Part on-site but not issued. Want me to raise it with stores?</div></div><div class="rright">40 min</div></div>
+            <div class="row r-warn"><div class="rbar"></div><div class="rmain"><div class="rt">WO 00010112 scope grew twice today</div><div class="rs">Original 2 hrs → now 4.5 hrs booked. At risk of overrun.</div></div><div class="rright">+2.5 hr</div></div>
+          </div>`
+            },
+            {
+              cap: "It <b>drafts the admin from a spoken note</b> — scope change, delay, improvement item — logged correctly against the right records.",
+              html: `
+          <div class="voiceline"><div class="vbubble">"Log a delay on 00010112 — waiting on parts, 40 minutes, and raise an improvement to pre-kit brake parts for Crew B."</div><div class="mic">🎙</div></div>
+          <div class="assist ok"><div class="orb"></div><div class="atext"><span class="lead">Drafted — two records</span> Review and I'll save both.</div></div>
+          <div class="capture" style="margin-bottom:12px">
+            <div class="cap-h"><span>Work delay</span><span class="badge b-ai">🎙 from voice</span></div>
+            <div class="cap-row"><span class="lbl">Work order</span><span class="val">00010112</span></div>
+            <div class="cap-row"><span class="lbl">Delay code</span><span class="val fade-auto">WAIT-PARTS <span class="auto">matched</span></span></div>
+            <div class="cap-row"><span class="lbl">Duration</span><span class="val fade-auto">40 min <span class="auto">auto</span></span></div>
+          </div>
+          <div class="capture">
+            <div class="cap-h"><span>Continuous improvement</span><span class="badge b-ai">🎙 from voice</span></div>
+            <div class="cap-row"><span class="lbl">Title</span><span class="val fade-auto" style="max-width:320px">Pre-kit brake parts for Crew B bay</span></div>
+            <div class="cap-row"><span class="lbl">Linked to</span><span class="val">Crew B · recurring parts wait</span></div>
+          </div>
+          <div class="section-note">These are your existing Scope Change, Work Delay and Improvements &amp; Risks topics — now driven by one spoken sentence.</div>`
+            },
+            {
+              cap: "It <b>watches quality gently</b> — for coaching, not policing.",
+              html: `
+          <div class="assist"><div class="orb"></div><div class="atext"><span class="lead">Quality signal · this week</span>
+            Nothing alarming, but two coaching cues:</div></div>
+          <div class="rows">
+            <div class="row r-warn"><div class="rbar"></div><div class="rmain"><div class="rt">Measures without notes up on Crew C</div><div class="rs">38% of Attention measures have no comment (team avg 9%). Worth a reminder.</div></div><div class="rright">coaching</div></div>
+            <div class="row r-ok"><div class="rbar"></div><div class="rmain"><div class="rt">Jake's inspection times fastest, quality holding</div><div class="rs">20% quicker, note &amp; photo rate above average — good practice to share.</div></div><div class="rright">👍</div></div>
+          </div>`
+            }
+          ]
+        },
+
+        planner: {
+          ico: "📈",
+          title: "Planner — forecast &amp; schedule",
+          sub: "shutdown planning · week 3",
+          steps: [
+            {
+              cap: "The headline question answered early: <b>what won't finish today?</b> — booked vs. time left vs. steps remaining.",
+              html: `
+          <div class="voiceline"><div class="vbubble">"What won't finish today?"</div><div class="mic">🎙</div></div>
+          <div class="assist warn"><div class="orb"></div><div class="atext"><span class="lead">At-risk — 3 work orders</span> Flagged while there's still time to act, not at end of shift.</div></div>
+          <div class="rows">
+            <div class="row r-crit"><div class="rbar"></div><div class="rmain"><div class="rt">WO 00010112 — wagon 4071</div><div class="rs">4.5 hr booked of 4.5 planned, 2 steps left, 1.2 hr of shift remaining.</div><div class="prog"><i style="width:70%"></i></div></div><div class="rright">70%</div></div>
+            <div class="row r-warn"><div class="rbar"></div><div class="rmain"><div class="rt">WO 00010098 — wagon 3820</div><div class="rs">Blocked on parts 40 min; recoverable if issued now.</div><div class="prog"><i style="width:55%;background:var(--rt-warning)"></i></div></div><div class="rright">55%</div></div>
+            <div class="row r-warn"><div class="rbar"></div><div class="rmain"><div class="rt">WO 00010105 — wagon 4102</div><div class="rs">Scope grew; needs a second maintainer to make the window.</div><div class="prog"><i style="width:60%;background:var(--rt-warning)"></i></div></div><div class="rright">60%</div></div>
+          </div>`
+            },
+            {
+              cap: "<b>Who can pick it up?</b> — the assistant suggests the right available person and can adjust the schedule in plain language.",
+              html: `
+          <div class="voiceline"><div class="vbubble">"Who's free to take the second half of 00010105?"</div><div class="mic">🎙</div></div>
+          <div class="assist"><div class="orb"></div><div class="atext"><span class="lead">Best fit · available now</span> Based on skills, current load and location on the floor:</div></div>
+          <div class="rows">
+            <div class="row r-ok"><div class="rbar"></div><div class="rmain"><div class="rt">Dani R. — free from 12:30, brake-certified</div><div class="rs">Finishing 00010090 early, same bay. Lowest disruption.</div></div><div class="rright">recommend</div></div>
+            <div class="row"><div class="rbar"></div><div class="rmain"><div class="rt">Sam K. — free now, but across the shop</div><div class="rs">Would lose ~15 min moving; not brake-lead certified.</div></div><div class="rright">alt</div></div>
+          </div>
+          <div class="assist ok" style="margin-top:14px"><div class="orb"></div><div class="atext"><span class="lead">Say the word</span> "Assign Dani to 00010105 from 12:30" — I'll update the appointment and notify her kiosk.</div></div>`
+            },
+            {
+              cap: "It <b>learns the shutdown's story</b> — delays, scope growth and rework trended by work-centre, so the retro writes itself.",
+              html: `
+          <div class="assist"><div class="orb"></div><div class="atext"><span class="lead">Shutdown trends · week 3 vs week 2</span> Delays down overall, but concentrated. Here's where time is going:</div></div>
+          <div class="bars">
+            <div class="barcol"><div class="bar hi" style="height:90%"></div><div class="blab">Parts wait</div></div>
+            <div class="barcol"><div class="bar md" style="height:62%"></div><div class="blab">Scope growth</div></div>
+            <div class="barcol"><div class="bar" style="height:40%"></div><div class="blab">Rework</div></div>
+            <div class="barcol"><div class="bar" style="height:30%"></div><div class="blab">Access</div></div>
+            <div class="barcol"><div class="bar" style="height:22%"></div><div class="blab">Other</div></div>
+          </div>
+          <div class="assist" style="margin-top:14px"><div class="orb"></div><div class="atext">
+            <b>Biggest lever:</b> parts wait is 48% of all delay time and 70% of it is brake parts in Crew B's bay — the same improvement item your supervisor raised. Pre-kitting could claw back ~3 hrs/shift.</div>
+          </div>`
+            },
+            {
+              cap: "And it lands in their inbox <b>automatically</b> — a scheduled morning brief, no one has to ask.",
+              html: `
+          <div class="brief">
+            <h4>📬 Daily planner brief · 06:00 · auto-sent</h4>
+            <ul>
+              <li><span class="ib">🟠</span><div><b>3 work orders at risk today</b> — 00010112, 00010098, 00010105. Two recoverable with a parts issue or a second hand.</div></li>
+              <li><span class="ib">🔧</span><div><b>Parts wait is still the #1 delay</b> — brake parts, Crew B bay. Improvement item open since Tuesday.</div></li>
+              <li><span class="ib">📊</span><div><b>Shutdown 71% complete</b>, tracking ~half a shift behind. Recoverable if the two blockers clear this morning.</div></li>
+              <li><span class="ib">🧠</span><div><b>Wear watch:</b> 4 wheelsets predicted to hit scrap within 2 inspections — pre-order recommended.</div></li>
+            </ul>
+          </div>
+          <div class="section-note">A scheduled task + your existing insight actions — synthesis the planner does by hand today.</div>`
+            }
+          ]
+        },
+
+        ml: {
+          ico: "🧠",
+          title: "The deeper layer — learning from everything captured",
+          sub: "where the data compounds",
+          steps: [
+            {
+              cap: "Every measure you record builds a history. A model turns that into a <b>forecast — remaining useful life</b> per component.",
+              html: `
+          <div class="assist b-ai" style="border-left-color:var(--rt-accent-2)"><div class="orb"></div><div class="atext"><span class="lead">Predictive wear</span>
+            Wheelset 2 on B20020 is wearing 3mm/quarter. At this rate it crosses the scrap limit in <b>~2 inspections</b>. Recommend scheduling replacement and pre-ordering the part.</div>
+          </div>
+          <div class="bars" style="height:150px">
+            <div class="barcol"><div class="bar" style="height:40%"></div><div class="blab">Jan</div></div>
+            <div class="barcol"><div class="bar" style="height:50%"></div><div class="blab">Apr</div></div>
+            <div class="barcol"><div class="bar md" style="height:62%"></div><div class="blab">Aug</div></div>
+            <div class="barcol"><div class="bar hi" style="height:78%"></div><div class="blab">Now</div></div>
+            <div class="barcol"><div class="bar" style="height:88%;background:repeating-linear-gradient(45deg,var(--rt-danger),var(--rt-danger) 4px,#5a1f1f 4px,#5a1f1f 8px)"></div><div class="blab">+1 (pred)</div></div>
+            <div class="barcol"><div class="bar" style="height:100%;background:repeating-linear-gradient(45deg,var(--rt-danger),var(--rt-danger) 4px,#5a1f1f 4px,#5a1f1f 8px)"></div><div class="blab">+2 (scrap)</div></div>
+          </div>
+          <div class="section-note">Maintenance becomes <b>planned, not reactive</b> — the data you already capture is the asset.</div>`
+            },
+            {
+              cap: "The photos workers already attach become a <b>second inspector</b> — a vision model confirms the call or spots what the eye missed.",
+              html: `
+          <div class="assist"><div class="orb"></div><div class="atext"><span class="lead">Vision check · on photo attach</span> Analysing the image you just took of Wheelset 1…</div></div>
+          <div class="rows">
+            <div class="row r-ok"><div class="rbar"></div><div class="rmain"><div class="rt">Confirms your call: flange wear present</div><div class="rs">Matches "Attention Required" — consistent with the 32mm reading.</div></div><div class="rright"><span class="badge b-ok">agrees</span></div></div>
+            <div class="row r-warn"><div class="rbar"></div><div class="rmain"><div class="rt">Also detected: hairline crack, top-left of tread</div><div class="rs">Not in your notes — want to add a measure point?</div></div><div class="rright"><span class="badge b-warn">new</span></div></div>
+          </div>
+          <div class="section-note">Needs labelled photos + a model-hosting path — a credible <b>"next"</b>, not "now". The photo pipeline already exists.</div>`
+            },
+            {
+              cap: "Over time the data <b>compounds</b> — every shutdown makes the next one smarter.",
+              html: `
+          <div class="brief">
+            <h4>🔁 The flywheel</h4>
+            <ul>
+              <li><span class="ib">📥</span><div><b>Capture</b> — voice, measures, photos, time &amp; delays flow in from every kiosk, structured and clean.</div></li>
+              <li><span class="ib">🧠</span><div><b>Learn</b> — wear curves, defect patterns, delay causes and crew performance build up per component and bay.</div></li>
+              <li><span class="ib">🎯</span><div><b>Guide</b> — better briefs, sharper anomaly bands, earlier risk flags, smarter schedules feed straight back to the floor.</div></li>
+              <li><span class="ib">📈</span><div><b>Compound</b> — each shutdown's data makes the next brief, prediction and plan better than the last.</div></li>
+            </ul>
+          </div>
+          <div class="section-note">The one-liner: <b>the wagon tells its own story — the worker just confirms it.</b></div>`
+            }
+          ]
+        }
+      };
+
+      /* ---------------- Rendering & navigation ---------------- */
+      let current = null,
+        stepIdx = 0;
+
+      function openScene(key) {
+        current = key;
+        stepIdx = 0;
+        document.getElementById("hub").style.display = "none";
+        renderScene();
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
+      function closeScene() {
+        current = null;
+        document.getElementById("sceneHost").innerHTML = "";
+        document.getElementById("hub").style.display = "block";
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
+      function go(d) {
+        const s = SCENES[current];
+        stepIdx = Math.max(0, Math.min(s.steps.length - 1, stepIdx + d));
+        renderScene();
+      }
+
+      function renderScene() {
+        const s = SCENES[current];
+        const host = document.getElementById("sceneHost");
+        const dots = s.steps
+          .map((_, i) => `<div class="dot ${i === stepIdx ? "on" : ""}"></div>`)
+          .join("");
+        const step = s.steps[stepIdx];
+        const woLabel =
+          current === "worker"
+            ? "WO 00010070 · B20020"
+            : current === "super"
+              ? "Barton St · day shift"
+              : current === "planner"
+                ? "Shutdown · week 3"
+                : "Data layer";
+        host.innerHTML = `
+    <div class="scene-wrap active">
+      <div class="scene-head">
+        <div class="back-btn" onclick="closeScene()">← All roles</div>
+        <div class="scene-title">
+          <div class="st-ico">${s.ico}</div>
+          <div><h2>${s.title}</h2><p>${s.sub}</p></div>
+        </div>
+        <div style="width:96px"></div>
+      </div>
+
+      <div class="device">
+        <div class="device-bar">
+          <div class="wo">🚆 <b>${woLabel}</b></div>
+          <div class="worker"><span>AI co-worker active</span><div class="av">AI</div></div>
+        </div>
+        <div class="device-body">
+          <div class="caption">${step.cap}</div>
+          <div class="step active">${step.html}</div>
+        </div>
+      </div>
+
+      <div class="pager">${dots}</div>
+
+      <div class="scene-nav">
+        <button class="nav-btn ghost" ${stepIdx === 0 ? "disabled" : ""} onclick="go(-1)">← Back</button>
+        <div style="font-size:13px;color:var(--rt-text-dim);align-self:center">Step ${stepIdx + 1} of ${s.steps.length}</div>
+        ${
+          stepIdx < s.steps.length - 1
+            ? `<button class="nav-btn" onclick="go(1)">Next →</button>`
+            : `<button class="nav-btn" onclick="closeScene()">Finish ✓</button>`
+        }
+      </div>
+    </div>`;
+      }
+
+      /* keyboard arrows */
+      document.addEventListener("keydown", (e) => {
+        if (!current) return;
+        if (e.key === "ArrowRight") go(1);
+        if (e.key === "ArrowLeft") go(-1);
+        if (e.key === "Escape") closeScene();
+      });
+    </script>
+  </body>
+</html>

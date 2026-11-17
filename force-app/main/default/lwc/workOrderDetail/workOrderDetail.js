@@ -7,10 +7,11 @@ import {
 } from "lightning/messageService";
 import FLOW_LAUNCHER from "@salesforce/messageChannel/FlowLauncher__c";
 import getWorkOrderDetail from "@salesforce/apex/KioskController.getWorkOrderDetail";
-import clockIn from "@salesforce/apex/KioskController.clockIn";
-import clockOut from "@salesforce/apex/KioskController.clockOut";
 import saveWorkOrderNotes from "@salesforce/apex/KioskController.saveWorkOrderNotes";
 import updateWorkStepStatus from "@salesforce/apex/KioskController.updateWorkStepStatus";
+
+// Give up on a flow the Aura host never answers (10 min).
+const FLOW_TIMEOUT_MS = 10 * 60 * 1000;
 
 const CAUSE_OPTIONS = [
   { value: "", label: "— Select —" },
@@ -142,12 +143,10 @@ export default class WorkOrderDetail extends LightningElement {
   @track saveFeedbackIsError = false;
   @track showExecution = false;
   @track showAssetReview = false;
-  @track timeHistoryExpanded = false; // Time History: collapsed shows only the most recent entry
   @track wpTab = "notes"; // workpack page tab, kept across Asset Review round-trips
   assetReviewWoId = null; // WO to preselect in Asset Review (deep link)
 
   connectedCallback() {
-    if (this._workOrderId) this.loadDetail();
     if (!this._flowSubscription) {
       this._flowSubscription = subscribe(
         this.messageContext,
@@ -162,24 +161,39 @@ export default class WorkOrderDetail extends LightningElement {
       unsubscribe(this._flowSubscription);
       this._flowSubscription = null;
     }
+    this._settleFlow("cancel");
+  }
+
+  // Resolves the pending flow promise (if any) exactly once and clears its timer.
+  _settleFlow(result) {
+    clearTimeout(this._flowTimer);
+    this._flowTimer = null;
+    const resolve = this._flowResolver;
+    this._flowResolver = null;
+    this._flowRequestId = null;
+    if (resolve) resolve(result);
   }
 
   // Result coming back from the Aura flow host.
   _handleFlowMessage(msg) {
     if (!msg || msg.messageType !== "result") return;
     if (!this._flowResolver || msg.requestId !== this._flowRequestId) return;
-    const resolve = this._flowResolver;
-    this._flowResolver = null;
-    this._flowRequestId = null;
-    resolve(msg.status === "success" ? "success" : "cancel");
+    this._settleFlow(msg.status === "success" ? "success" : "cancel");
   }
 
   // Publishes a launch request and resolves when the host reports a result.
   _launchFlow(flowApiName, recordId) {
+    if (this._flowResolver) return Promise.resolve("cancel"); // one at a time
     const requestId = `${this._workOrderId || "wo"}-${this._flowSeq++}`;
     this._flowRequestId = requestId;
     return new Promise((resolve) => {
       this._flowResolver = resolve;
+      // If the Aura host never answers, give up so the UI is not stuck.
+      // eslint-disable-next-line @lwc/lwc/no-async-operation
+      this._flowTimer = setTimeout(
+        () => this._settleFlow("cancel"),
+        FLOW_TIMEOUT_MS
+      );
       publish(this.messageContext, FLOW_LAUNCHER, {
         messageType: "open",
         flowApiName,
@@ -192,6 +206,7 @@ export default class WorkOrderDetail extends LightningElement {
   async loadDetail(silent) {
     // silent === true only from reload(); the Retry button passes an event.
     const quiet = silent === true && !!this.detail;
+    const seq = (this._loadSeq = (this._loadSeq || 0) + 1);
     if (!quiet) this.isLoading = true;
     this.hasError = false;
     try {
@@ -199,6 +214,7 @@ export default class WorkOrderDetail extends LightningElement {
         token: this.sessionToken,
         workOrderId: this.workOrderId
       });
+      if (seq !== this._loadSeq) return; // a newer load (other work order) won
       // Resume the workpack tab the worker left on (only for the same work order).
       const last = this.prefs && this.prefs.last;
       if (last && last.workOrderId === this.workOrderId && last.tab) {
@@ -227,13 +243,14 @@ export default class WorkOrderDetail extends LightningElement {
       const wpc = this.template.querySelector("c-kiosk-workpack");
       if (wpc) wpc.refresh();
     } catch {
+      if (seq !== this._loadSeq) return;
       // A failed background refresh keeps the screen the worker is on.
       if (!quiet) {
         this.hasError = true;
         this.errorMessage = "Failed to load work order details.";
       }
     } finally {
-      this.isLoading = false;
+      if (seq === this._loadSeq) this.isLoading = false;
     }
   }
 
@@ -310,54 +327,6 @@ export default class WorkOrderDetail extends LightningElement {
     this.assetReviewWoId = null;
   }
 
-  async handleClockIn() {
-    this.isClockingIn = true;
-    try {
-      await clockIn({
-        token: this.sessionToken,
-        workOrderId: this.workOrderId
-      });
-      // Tell the portal so the header timer starts (it re-reads the open record).
-      this.dispatchEvent(
-        new CustomEvent("clockstarted", { bubbles: true, composed: true })
-      );
-      await this.loadDetail();
-    } catch (e) {
-      const msg = e.body?.message || "";
-      if (msg.includes("ALREADY_CLOCKED_IN")) {
-        this._showFeedback("Already clocked in on this workpack.");
-      } else if (msg.includes("CLOCKED_IN_ELSEWHERE")) {
-        this._showFeedback(
-          "You are clocked in on another workpack. Use the clock in the header to switch."
-        );
-      } else {
-        this._showFeedback("Clock in failed. Try again.");
-      }
-    } finally {
-      this.isClockingIn = false;
-    }
-  }
-
-  async handleClockOut() {
-    if (!this.detail?.activeTimeReport?.id) return;
-    this.isClockingOut = true;
-    try {
-      await clockOut({
-        token: this.sessionToken,
-        timeReportId: this.detail.activeTimeReport.id
-      });
-      // Stop the header elapsed timer (parent owns clockStartMs).
-      this.dispatchEvent(
-        new CustomEvent("clockstopped", { bubbles: true, composed: true })
-      );
-      await this.loadDetail();
-    } catch {
-      this._showFeedback("Clock out failed. Try again.");
-    } finally {
-      this.isClockingOut = false;
-    }
-  }
-
   handleNewNoteChange(evt) {
     this.newNoteText = evt.target.value;
   }
@@ -424,6 +393,9 @@ export default class WorkOrderDetail extends LightningElement {
     } catch (e) {
       const msg = e.body?.message || "";
       if (msg.includes("SESSION_EXPIRED")) {
+        this.dispatchEvent(
+          new CustomEvent("sessionexpired", { bubbles: true, composed: true })
+        );
         this._showFeedback("Session expired. Please sign in again.", true);
       } else if (msg.includes("NOT_ALLOWED")) {
         this._showFeedback(
@@ -537,18 +509,6 @@ export default class WorkOrderDetail extends LightningElement {
     }, 3000);
   }
 
-  _formatDt(isoStr) {
-    if (!isoStr) return "—";
-    const d = new Date(isoStr);
-    return d.toLocaleString("en-AU", {
-      day: "2-digit",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false
-    });
-  }
-
   get workerInitials() {
     if (!this.workerName) return "XX";
     const parts = this.workerName.trim().split(" ");
@@ -603,55 +563,7 @@ export default class WorkOrderDetail extends LightningElement {
     });
   }
 
-  get timeReportsEnriched() {
-    if (!this.detail?.timeReports) return [];
-    // Reports arrive newest-first (Start_Time__c DESC). When collapsed, show
-    // only the most recent entry; expand to reveal the full list.
-    const source = this.timeHistoryExpanded
-      ? this.detail.timeReports
-      : this.detail.timeReports.slice(0, 1);
-    return source.map((tr) => ({
-      ...tr,
-      startDisplay: this._formatDt(tr.startTime),
-      endDisplay: tr.endTime ? this._formatDt(tr.endTime) : "Active",
-      durationDisplay:
-        tr.durationMinutes != null ? `${tr.durationMinutes}m` : "—",
-      rowClass: "tr-row" + (tr.isActive ? " active" : "")
-    }));
-  }
-
-  handleToggleTimeHistory() {
-    this.timeHistoryExpanded = !this.timeHistoryExpanded;
-  }
-
   // True when there is more than one report (a toggle is only useful then).
-  get hasMultipleTimeReports() {
-    return this.detail?.timeReports?.length > 1;
-  }
-
-  get timeHistoryToggleClass() {
-    return (
-      "section-title tr-toggle" + (this.timeHistoryExpanded ? " expanded" : "")
-    );
-  }
-  get timeHistoryChevron() {
-    return this.timeHistoryExpanded ? "▾" : "›";
-  }
-  get timeHistoryToggleLabel() {
-    if (this.timeHistoryExpanded) return "Show less";
-    const n = this.detail?.timeReports?.length || 0;
-    return `Show all ${n}`;
-  }
-
-  get isClocked() {
-    return !!this.detail?.activeTimeReport;
-  }
-  get clockBtnLabel() {
-    return this.isClockingIn ? "Clocking in…" : "Clock In";
-  }
-  get clockOutLabel() {
-    return this.isClockingOut ? "Clocking out…" : "Clock Out";
-  }
   get saveBtnLabel() {
     return this.isSaving ? "Saving…" : "Save Notes & Codes";
   }
@@ -659,24 +571,8 @@ export default class WorkOrderDetail extends LightningElement {
     return this.saveFeedbackIsError ? "save-feedback error" : "save-feedback";
   }
 
-  get activeClockDisplay() {
-    if (!this.detail?.activeTimeReport) return null;
-    return this._formatDt(this.detail.activeTimeReport.startTime);
-  }
-
-  get hasMeta() {
-    if (!this.detail) return false;
-    return (
-      this.detail.sapWorkCenter ||
-      this.detail.flocDesc ||
-      this.detail.externalId
-    );
-  }
   get hasPlans() {
     return this.detail?.workPlans?.length > 0;
-  }
-  get hasTimeReports() {
-    return this.detail?.timeReports?.length > 0;
   }
   get hasFeedback() {
     return !!this.saveFeedback;
@@ -690,18 +586,12 @@ export default class WorkOrderDetail extends LightningElement {
   get isRailWorkpack() {
     return (this.detail?.workTypeName || "").includes("Workpack");
   }
+  // Non-workpack WOs get a direct Work Execution button on the Execute tab.
+  get showDirectExecute() {
+    return !this.isRailWorkpack;
+  }
 
-  get hasAsset() {
-    return !!this.detail?.assetId;
-  }
-  get hasChildWorkOrders() {
-    return (this.detail?.childWorkOrders?.length || 0) > 0;
-  }
   get hasLineItems() {
     return (this.detail?.lineItems?.length || 0) > 0;
-  }
-
-  handleChildOpen(evt) {
-    this.dispatchEvent(new CustomEvent("opendetail", { detail: evt.detail }));
   }
 }

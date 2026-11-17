@@ -23,7 +23,21 @@ export const WO_FIELDS = [
   ["Est_Parts_Cost__c", "Est. Parts Cost"],
   ["Critical_Path__c", "Critical Path"],
   ["Shut_Scope__c", "Shut Scope"],
-  ["Basic_Finish_Date__c", "Basic Finish"]
+  ["Basic_Finish_Date__c", "Basic Finish"],
+  ["Wagon_Number__c", "Wagon"],
+  ["External_ID__c", "External ID"],
+  ["DurationInMinutes", "Planned Duration (min)"]
+];
+
+// Measure point pick-lists shared by the components that edit measures.
+export const MEASURE_TYPES = ["Attention Required", "Measure", "OK", "Scrap"];
+export const VALUE_TYPES = [
+  "Depth",
+  "Temperature",
+  "Pressure",
+  "Level",
+  "Width",
+  "Length"
 ];
 
 export const RINGS = [

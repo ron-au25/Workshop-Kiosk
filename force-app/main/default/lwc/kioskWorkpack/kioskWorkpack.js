@@ -37,6 +37,30 @@ const GROUPS = [
   { key: "status", label: "Status" }
 ];
 
+// Colour coding for the Priority and Status header fields (same palette as the WO cards).
+const PRIORITY_TONE = {
+  Critical: "critical",
+  High: "high",
+  Medium: "medium",
+  Low: "low"
+};
+const STATUS_TONE = {
+  New: "new",
+  Open: "new",
+  "In Progress": "inprogress",
+  Completed: "completed",
+  Closed: "completed"
+};
+const valueTone = (key, value) => {
+  const t =
+    key === "Priority"
+      ? PRIORITY_TONE[value]
+      : key === "Status"
+        ? STATUS_TONE[value]
+        : null;
+  return t ? " tone " + t : "";
+};
+
 const pct = (a, b) => (b > 0 ? Math.min(100, (a / b) * 100) : 0);
 
 export default class KioskWorkpack extends LightningElement {
@@ -196,7 +220,12 @@ export default class KioskWorkpack extends LightningElement {
       .map((key) => {
         const f = WO_FIELDS.find((x) => x[0] === key);
         return f && this.tile[key]
-          ? { key, label: f[1], value: this.tile[key] }
+          ? {
+              key,
+              label: f[1],
+              value: this.tile[key],
+              cls: "v" + valueTone(key, this.tile[key])
+            }
           : null;
       })
       .filter(Boolean);

@@ -1,6 +1,6 @@
 import { LightningElement, api } from "lwc";
 
-const VERSION = "v3.18";
+const VERSION = "v3.22";
 
 export default class KioskSidebar extends LightningElement {
   version = VERSION;

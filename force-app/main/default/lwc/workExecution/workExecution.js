@@ -5,8 +5,7 @@ import getWorkOrderAttachments from "@salesforce/apex/KioskController.getWorkOrd
 import getAttachmentContent from "@salesforce/apex/KioskController.getAttachmentContent";
 import getWorkOrderDetail from "@salesforce/apex/KioskController.getWorkOrderDetail";
 
-const MEASURE_TYPES = ["Attention Required", "Measure", "OK"];
-const VALUE_TYPES = ["Temperature", "Pressure", "Level", "Width", "Length"];
+import { MEASURE_TYPES, VALUE_TYPES } from "c/kioskConfigDefaults";
 
 export default class WorkExecution extends LightningElement {
   @api workOrderId;
@@ -410,6 +409,7 @@ export default class WorkExecution extends LightningElement {
       let typeClass = "ok";
       if (p.measureType === "Attention Required") typeClass = "attention";
       else if (p.measureType === "Measure") typeClass = "measure";
+      else if (p.measureType === "Scrap") typeClass = "scrap";
       return {
         ...p,
         typeClass,

@@ -353,6 +353,7 @@ public with sharing class KioskDashboardController {
           Id,
           Work_Order__c,
           Work_Order__r.RootWorkOrderId,
+          Work_Order__r.WorkType.Name,
           Service_Resource__c,
           Resource_Name__c,
           Start_Time__c,
@@ -370,6 +371,7 @@ public with sharing class KioskDashboardController {
           Id,
           Work_Order__c,
           Work_Order__r.RootWorkOrderId,
+          Work_Order__r.WorkType.Name,
           Service_Resource__c,
           Resource_Name__c,
           Start_Time__c,
@@ -1018,6 +1020,7 @@ public with sharing class KioskDashboardController {
     Datetime we = c.windowEnd();
     Decimal clocked = 0;
     Map<Id, Decimal> inWindowByRoot = new Map<Id, Decimal>();
+    Map<String, Decimal> inWindowByType = new Map<String, Decimal>();
     Map<Id, Decimal> myByRoot = new Map<Id, Decimal>();
     Map<Date, Decimal> byDay = new Map<Date, Decimal>();
     Map<Date, Decimal> myByWeekEst = new Map<Date, Decimal>();
@@ -1053,6 +1056,15 @@ public with sharing class KioskDashboardController {
         byDay.put(d, (byDay.containsKey(d) ? byDay.get(d) : 0) + h);
       if (t.Start_Time__c >= ws && t.Start_Time__c < we) {
         clocked += h;
+        String typeName = t.Work_Order__r?.WorkType?.Name;
+        if (String.isBlank(typeName))
+          typeName = 'No work type';
+        inWindowByType.put(
+          typeName,
+          (inWindowByType.containsKey(typeName)
+            ? inWindowByType.get(typeName)
+            : 0) + h
+        );
         inWindowByRoot.put(
           rid,
           (inWindowByRoot.containsKey(rid) ? inWindowByRoot.get(rid) : 0) + h
@@ -1145,6 +1157,15 @@ public with sharing class KioskDashboardController {
         }
       );
     }
+    // my clocked hours by the work type of the work order the time was booked on
+    List<Object> byType = new List<Object>();
+    for (String tn : inWindowByType.keySet())
+      byType.add(
+        new Map<String, Object>{
+          'name' => tn,
+          'hours' => inWindowByType.get(tn).setScale(1)
+        }
+      );
     Map<Id, Datetime> lateEnd = new Map<Id, Datetime>();
     for (ServiceAppointment sa : c.sas) {
       if (sa.SchedEndTime >= c.nowDt)
@@ -1202,6 +1223,7 @@ public with sharing class KioskDashboardController {
       },
       'week' => week,
       'myWorkpacks' => mine,
+      'timeByType' => byType,
       'openItems' => open
     };
   }

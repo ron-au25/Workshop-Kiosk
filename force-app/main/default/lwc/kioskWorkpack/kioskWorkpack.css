@@ -149,6 +149,34 @@ button {
   font-size: 14px;
   font-weight: 600;
 }
+.kv .v.tone {
+  align-self: flex-start;
+  padding: 1px 10px;
+  border-radius: 12px;
+  border: 1px solid currentColor;
+}
+.kv .v.critical {
+  background: rgba(255, 59, 59, 0.15);
+  color: var(--rt-critical, #ff3b3b);
+}
+.kv .v.high {
+  background: rgba(249, 115, 22, 0.12);
+  color: #f97316;
+}
+.kv .v.medium,
+.kv .v.inprogress {
+  background: rgba(242, 180, 65, 0.12);
+  color: var(--rt-warning, #f2b441);
+}
+.kv .v.low,
+.kv .v.completed {
+  background: rgba(33, 192, 122, 0.12);
+  color: var(--rt-success, #21c07a);
+}
+.kv .v.new {
+  background: rgba(46, 143, 230, 0.12);
+  color: var(--rt-accent-2, #2e8fe6);
+}
 
 /* next step */
 .wp-next {

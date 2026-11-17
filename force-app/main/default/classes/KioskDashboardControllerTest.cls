@@ -190,6 +190,42 @@ private class KioskDashboardControllerTest {
   }
 
   @IsTest
+  static void shouldKeepOriginalIssueTime_WhenRefreshingSession() {
+    String terr = territoryId();
+    if (terr == null)
+      return;
+    String tok = token(terr);
+    if (tok == null)
+      return;
+
+    Test.startTest();
+    KioskController.EmployeeSession r = KioskController.refreshSession(tok);
+    Test.stopTest();
+
+    Assert.isTrue(r.success, 'Valid token refreshes');
+    Assert.isTrue(
+      KioskController.isValidSession(r.token),
+      'Refreshed token validates'
+    );
+    // payload = workerId|territoryId|expiryMs|issuedAtMs|sig; issuedAtMs must not move
+    List<String> before = EncodingUtil.base64Decode(tok)
+      .toString()
+      .split('\\|');
+    List<String> after = EncodingUtil.base64Decode(r.token)
+      .toString()
+      .split('\\|');
+    Assert.areEqual(
+      before[3],
+      after[3],
+      'Original issue time kept so the 8h cap holds'
+    );
+    Assert.isFalse(
+      KioskController.refreshSession('badtoken').success,
+      'Bad token not refreshed'
+    );
+  }
+
+  @IsTest
   static void shouldThrowSessionExpired_WhenTokenInvalidForTerritory() {
     try {
       KioskDashboardController.getTerritoryDashboard('badtoken', null, null);

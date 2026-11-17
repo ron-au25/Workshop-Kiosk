@@ -73,7 +73,7 @@
           <!-- utilisation ring -->
           <div class="card">
             <h3>My time</h3>
-            <div class="sub">Clocked vs available · split by workpack</div>
+            <div class="sub">Clocked vs available · split by work type</div>
             <div class="ring-row">
               <svg width="190" height="190" viewBox="0 0 190 190">
                 <circle cx="95" cy="95" r="76" class="ring-track" />
@@ -104,10 +104,10 @@
                 <div class="big">{util.clocked}<span class="unit">h</span></div>
                 <div class="t-sm">of {util.available} h available</div>
                 <div class="legend col">
-                  <template for:each={myWorkpacks} for:item="w">
-                    <span key={w.key}>
-                      <i style={w.dotStyle}></i>{w.number} ·
-                      <b>{w.hoursText} h</b>
+                  <template for:each={timeByType} for:item="t">
+                    <span key={t.key}>
+                      <i style={t.dotStyle}></i>{t.name} ·
+                      <b>{t.hoursText} h</b>
                     </span>
                   </template>
                 </div>

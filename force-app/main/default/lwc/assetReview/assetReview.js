@@ -16,13 +16,11 @@ import saveMeasurePoint from "@salesforce/apex/KioskController.saveMeasurePoint"
 import getAssetTasks from "@salesforce/apex/KioskController.getAssetTasks";
 import getAssetReviewDetail from "@salesforce/apex/KioskController.getAssetReviewDetail";
 import createAssetTask from "@salesforce/apex/KioskController.createAssetTask";
-import updateAssetSerial from "@salesforce/apex/KioskController.updateAssetSerial";
 import markWorkStepCompleted from "@salesforce/apex/KioskController.markWorkStepCompleted";
 import updateWorkStepStatus from "@salesforce/apex/KioskController.updateWorkStepStatus";
 import consumePart from "@salesforce/apex/KioskController.consumePart";
 import getConsumableProducts from "@salesforce/apex/KioskController.getConsumableProducts";
 import getWorkpackChildProgress from "@salesforce/apex/KioskController.getWorkpackChildProgress";
-import getWorkOrderTile from "@salesforce/apex/KioskController.getWorkOrderTile";
 import getRaisedTasks from "@salesforce/apex/KioskController.getRaisedTasks";
 import getWorkOrderDetail from "@salesforce/apex/KioskController.getWorkOrderDetail";
 import saveWorkOrderNotes from "@salesforce/apex/KioskController.saveWorkOrderNotes";
@@ -30,13 +28,21 @@ import getWorkTypes from "@salesforce/apex/KioskController.getWorkTypes";
 import getAssetFields from "@salesforce/apex/KioskController.getAssetFields";
 import saveAssetFields from "@salesforce/apex/KioskController.saveAssetFields";
 import { woStatus, woNextStep, COLORS, RANK } from "c/kioskStatus";
-import { WO_FIELDS, ASSET_FIELDS, mergeConfig } from "c/kioskConfigDefaults";
+import {
+  ASSET_FIELDS,
+  MEASURE_TYPES,
+  VALUE_TYPES,
+  mergeConfig
+} from "c/kioskConfigDefaults";
 import {
   CAUSE_OPTIONS,
   DELAY_OPTIONS,
   PRIORITY_OPTIONS,
   TASK_STATUS_OPTIONS
 } from "c/kioskTaskOptions";
+
+// Give up on a flow the Aura host never answers (10 min).
+const FLOW_TIMEOUT_MS = 10 * 60 * 1000;
 
 // Per-plan progress ring geometry (small inline donut).
 const RING_R = 18;
@@ -49,15 +55,6 @@ const TAB_ICONS = {
   raised: "⚑"
 };
 
-const MEASURE_TYPES = ["Attention Required", "Measure", "OK", "Scrap"];
-const VALUE_TYPES = [
-  "Depth",
-  "Temperature",
-  "Pressure",
-  "Level",
-  "Width",
-  "Length"
-];
 const DEFECT_LOCATIONS = [
   "Lower Lug",
   "Ribs",
@@ -112,7 +109,6 @@ export default class AssetReview extends LightningElement {
   @track wpInfo = null; // the workpack itself: { id, number, subject }
   @track activeTab = "measure";
   @track wtSel = []; // work type names selected in the focus filter
-  @track tile = {};
   @track listCollapsed = false;
   @track listPinned = false;
   @track drawerOpen = false;
@@ -246,24 +242,39 @@ export default class AssetReview extends LightningElement {
       unsubscribe(this._flowSubscription);
       this._flowSubscription = null;
     }
+    this._settleFlow("cancel");
+  }
+
+  // Resolves the pending flow promise (if any) exactly once and clears its timer.
+  _settleFlow(result) {
+    clearTimeout(this._flowTimer);
+    this._flowTimer = null;
+    const resolve = this._flowResolver;
+    this._flowResolver = null;
+    this._flowRequestId = null;
+    if (resolve) resolve(result);
   }
 
   // Result coming back from the Aura flow host.
   _handleFlowMessage(msg) {
     if (!msg || msg.messageType !== "result") return;
     if (!this._flowResolver || msg.requestId !== this._flowRequestId) return;
-    const resolve = this._flowResolver;
-    this._flowResolver = null;
-    this._flowRequestId = null;
-    resolve(msg.status === "success" ? "success" : "cancel");
+    this._settleFlow(msg.status === "success" ? "success" : "cancel");
   }
 
   // Publishes a launch request and resolves when the host reports a result.
   _launchFlow(flowApiName, recordId) {
+    if (this._flowResolver) return Promise.resolve("cancel"); // one at a time
     const requestId = `ar-${this.workOrderId || "wo"}-${this._flowSeq++}`;
     this._flowRequestId = requestId;
     return new Promise((resolve) => {
       this._flowResolver = resolve;
+      // If the Aura host never answers, give up so the UI is not stuck.
+      // eslint-disable-next-line @lwc/lwc/no-async-operation
+      this._flowTimer = setTimeout(
+        () => this._settleFlow("cancel"),
+        FLOW_TIMEOUT_MS
+      );
       publish(this.messageContext, FLOW_LAUNCHER, {
         messageType: "open",
         flowApiName,
@@ -425,22 +436,8 @@ export default class AssetReview extends LightningElement {
     this.selectedFilterWoNumber = row
       ? row.number || ""
       : (this.wpInfo && this.wpInfo.number) || "";
-    this._loadTile(woId);
     this._loadWoNotes(woId);
     if (this.activeTab === "raised") this._loadRaised();
-  }
-
-  async _loadTile(woId) {
-    try {
-      const raw = await getWorkOrderTile({
-        token: this.sessionToken,
-        workOrderId: woId,
-        fieldsJson: JSON.stringify(this._cfg.woTile)
-      });
-      if (this.selectedFilterWoId === woId) this.tile = JSON.parse(raw || "{}");
-    } catch {
-      this.tile = {};
-    }
   }
 
   async _loadWoNotes(woId) {
@@ -474,8 +471,13 @@ export default class AssetReview extends LightningElement {
     }
   }
 
+  // mergeConfig rebuilds defaults + parses JSON: cache per config input (read many times per render)
   get _cfg() {
-    return mergeConfig(this.config);
+    if (this._cfgVal === undefined || this._cfgSrc !== this.config) {
+      this._cfgSrc = this.config;
+      this._cfgVal = mergeConfig(this.config);
+    }
+    return this._cfgVal;
   }
 
   // ─── WO list handlers ───
@@ -993,7 +995,16 @@ export default class AssetReview extends LightningElement {
     return ws && ws.children ? ws.children.find((c) => c.id === id) : null;
   }
 
+  // Re-read whatever the panels currently show: wagon root merges its L2s,
+  // otherwise the active asset.
+  _reloadCurrent() {
+    return this.rootSelected && !this.selectedWheelsetId
+      ? this.loadRootDetail()
+      : this.loadDetail(this.activeAssetId);
+  }
+
   async loadDetail(assetId) {
+    const seq = (this._detailSeq = (this._detailSeq || 0) + 1);
     if (this.drawerOpen) this._loadDrawer();
     this.loadingDetail = true;
     this.expandedPlanIds = {};
@@ -1011,22 +1022,27 @@ export default class AssetReview extends LightningElement {
           assetId
         })
       ]);
+      if (seq !== this._detailSeq) return; // a newer load superseded this one
       this.wheelsetPoints = points || [];
       this.tasks = tasks || [];
       this.assetDetail = detail || { workPlans: [], parts: [] };
       this._loadMeasureImages();
     } catch {
+      if (seq !== this._detailSeq) return;
       this.wheelsetPoints = [];
       this.tasks = [];
       this.assetDetail = { workPlans: [], parts: [] };
     } finally {
-      this.loadingDetail = false;
+      if (seq === this._detailSeq) this.loadingDetail = false;
     }
   }
 
   // Fetch attached images (as data URIs) for the current points and merge into the map.
   async _loadMeasureImages() {
-    const ids = (this.wheelsetPoints || []).map((p) => p.id).filter(Boolean);
+    // skip points whose image is already cached (uploads write measureImages directly)
+    const ids = (this.wheelsetPoints || [])
+      .map((p) => p.id)
+      .filter((id) => id && !(id in this.measureImages));
     if (!ids.length) return;
     try {
       const imgs = await getMeasureImages({
@@ -1045,23 +1061,11 @@ export default class AssetReview extends LightningElement {
     }
   }
 
-  handleToggleOverview() {
-    this.overviewExpanded = !this.overviewExpanded;
-  }
-  handleToggleDetail() {
-    this.detailExpanded = !this.detailExpanded;
-  }
   handleToggleDiagram() {
     this.diagramExpanded = !this.diagramExpanded;
   }
   handleToggleCharts() {
     this.chartsExpanded = !this.chartsExpanded;
-  }
-  handleTogglePlans() {
-    this.plansExpanded = !this.plansExpanded;
-  }
-  handleToggleParts() {
-    this.partsExpanded = !this.partsExpanded;
   }
   handleTogglePlan(evt) {
     const planId = evt.currentTarget.dataset.planId;
@@ -1131,7 +1135,7 @@ export default class AssetReview extends LightningElement {
         unitPrice: ds.unitPrice ? Number(ds.unitPrice) : null
       });
       this._notifyDataUpdate();
-      await this.loadDetail(this.activeAssetId);
+      await this._reloadCurrent();
     } catch (e) {
       this.partActionError =
         (e && e.body && e.body.message) || "Could not consume part.";
@@ -1191,7 +1195,7 @@ export default class AssetReview extends LightningElement {
       this._notifyDataUpdate();
       this.showAddPart = false;
       this.selectedAddProductId = "";
-      await this.loadDetail(this.activeAssetId);
+      await this._reloadCurrent();
     } catch (e) {
       this.partActionError =
         (e && e.body && e.body.message) || "Could not add part.";
@@ -1201,30 +1205,6 @@ export default class AssetReview extends LightningElement {
   }
 
   // ─── Serial edit ─────────────────────────────────────────────────────────
-  handleSerialChange(evt) {
-    this.serialDraft = evt.target.value;
-  }
-
-  async handleSaveSerial() {
-    const assetId = this.activeAssetId;
-    if (!assetId) return;
-    this.savingSerial = true;
-    try {
-      await updateAssetSerial({
-        token: this.sessionToken,
-        assetId,
-        serialNumber: this.serialDraft
-      });
-      this._notifyDataUpdate();
-      // Reflect locally on whichever asset (component or sub-asset) is active
-      this._patchAsset(assetId, { serialNumber: this.serialDraft });
-    } catch {
-      // silent — surfaced via feedback span if desired
-    } finally {
-      this.savingSerial = false;
-    }
-  }
-
   // ─── Measure form ────────────────────────────────────────────────────────
   handleAddMeasure() {
     this.editId = null;
@@ -1323,10 +1303,6 @@ export default class AssetReview extends LightningElement {
     this._clearPendingImage();
     const input = this.template.querySelector('[data-id="measureImageInput"]');
     if (input) input.value = "";
-  }
-
-  handleMarkOk(evt) {
-    this._setOutcome(evt.currentTarget.dataset.pointId, "OK");
   }
 
   handleOutcome(evt) {
@@ -1742,25 +1718,8 @@ export default class AssetReview extends LightningElement {
     this.taskFeedback = "";
   }
 
-  handleAddTask() {
-    this._resetTaskForm();
-    this.showTaskForm = true;
-  }
-
   // Tap a work order (task) card → filter measures + work plans to that WO.
   // Tapping the already-selected WO clears the filter (toggle).
-  handleSelectWorkOrder(evt) {
-    const woId = evt.currentTarget.dataset.woId;
-    if (!woId) return;
-    if (this.selectedFilterWoId === woId) {
-      this._clearWoFilter();
-      return;
-    }
-    const t = this.tasks.find((x) => x.id === woId);
-    this.selectedFilterWoId = woId;
-    this.selectedFilterWoNumber = t ? t.woNumber || "" : "";
-  }
-
   handleClearWoFilter() {
     this._clearWoFilter();
   }
@@ -1768,7 +1727,6 @@ export default class AssetReview extends LightningElement {
   _clearWoFilter() {
     this.selectedFilterWoId = null;
     this.selectedFilterWoNumber = "";
-    this.tile = {};
   }
 
   // Edit an existing task (PM02 or raised) in c-kiosk-task-editor: one Save,
@@ -1965,6 +1923,7 @@ export default class AssetReview extends LightningElement {
   // Apex tasks/detail roll up one level below the given asset, so the root merges
   // the results of each level-2 component.
   async loadRootDetail() {
+    const seq = (this._detailSeq = (this._detailSeq || 0) + 1);
     if (this.drawerOpen) this._loadDrawer();
     this.loadingDetail = true;
     this.expandedPlanIds = {};
@@ -1986,6 +1945,7 @@ export default class AssetReview extends LightningElement {
           ])
         )
       );
+      if (seq !== this._detailSeq) return;
       if (!this.rootSelected || this.selectedWheelsetId) return;
       const uniq = (list) => {
         const seen = {};
@@ -2004,10 +1964,11 @@ export default class AssetReview extends LightningElement {
       };
       this._loadMeasureImages();
     } catch {
+      if (seq !== this._detailSeq) return;
       this.tasks = [];
       this.assetDetail = { workPlans: [], parts: [] };
     } finally {
-      this.loadingDetail = false;
+      if (seq === this._detailSeq) this.loadingDetail = false;
     }
   }
 
@@ -2223,13 +2184,6 @@ export default class AssetReview extends LightningElement {
   get hasParts() {
     return this.partsEnriched.length > 0;
   }
-  get plansToggleIcon() {
-    return this.plansExpanded ? "▾" : "›";
-  }
-  get partsToggleIcon() {
-    return this.partsExpanded ? "▾" : "›";
-  }
-
   // ─── Derived: SVG charts (one per value type present) ────────────────────
   get charts() {
     // Group measured points by value type, then by wheelset label.
@@ -2472,29 +2426,6 @@ export default class AssetReview extends LightningElement {
     return groups.sort((a, b) => a.page - b.page);
   }
 
-  get enrichedTasks() {
-    const statusMap = {
-      New: "status-pill new",
-      Open: "status-pill new",
-      Assigned: "status-pill new",
-      "In Progress": "status-pill inprogress",
-      "Partially Completed": "status-pill inprogress",
-      Completed: "status-pill completed",
-      Closed: "status-pill completed"
-    };
-    return this.tasks.map((t) => {
-      const isSelected = this.selectedFilterWoId === t.id;
-      return {
-        ...t,
-        statusClass: statusMap[t.status] || "status-pill new",
-        durationDisplay: t.durationHours != null ? `${t.durationHours}h` : null,
-        wtChipClass: "wt-chip cat-" + (t.category || "other"),
-        cardClass: "task-card selectable" + (isSelected ? " selected" : ""),
-        isSelected
-      };
-    });
-  }
-
   get measureTypeOptions() {
     return MEASURE_TYPES.map((t) => ({
       value: t,
@@ -2551,36 +2482,17 @@ export default class AssetReview extends LightningElement {
       selected: s === this.taskStatus
     }));
   }
-  get taskFormHeading() {
-    return "New PM02 Task";
-  }
-
   // Overview/detail panels follow the active asset (level-3 child if drilled, else the component).
-  get selectedWheelset() {
-    return this.activeAsset;
-  }
   get hasSelection() {
     return !!this.selectedWheelsetId || this.isRootSelected;
   }
   get hasPoints() {
     return this.enrichedPoints.length > 0;
   }
-  get woFilterActive() {
-    return !!this.selectedFilterWoId;
-  }
-  get hasTasks() {
-    return this.tasks.length > 0;
-  }
   get hasCharts() {
     return this.charts.length > 0;
   }
 
-  get overviewToggleIcon() {
-    return this.overviewExpanded ? "▾" : "›";
-  }
-  get detailToggleIcon() {
-    return this.detailExpanded ? "▾" : "›";
-  }
   get diagramToggleIcon() {
     return this.diagramExpanded ? "▾" : "›";
   }
@@ -2607,9 +2519,6 @@ export default class AssetReview extends LightningElement {
   get taskSaveLabel() {
     if (this.isSavingTask) return "Saving…";
     return "Create PM02 Task";
-  }
-  get serialSaveLabel() {
-    return this.savingSerial ? "Saving…" : "Save";
   }
   get measureFeedbackClass() {
     return this.measureFeedbackIsError
@@ -2809,19 +2718,6 @@ export default class AssetReview extends LightningElement {
     const a = this.activeAsset;
     return a ? a.name || a.label : "";
   }
-  get tileFields() {
-    return this._cfg.woTile
-      .map((key) => {
-        const f = WO_FIELDS.find((x) => x[0] === key);
-        return f && this.tile[key]
-          ? { key, label: f[1], value: this.tile[key] }
-          : null;
-      })
-      .filter(Boolean);
-  }
-  get hasTile() {
-    return this.tileFields.length > 0;
-  }
   get assetTileFields() {
     const a = this.activeAsset;
     if (!a) return [];
@@ -2973,11 +2869,6 @@ export default class AssetReview extends LightningElement {
   }
   get raiseSaveLabel() {
     return this.raiseSaving ? "Raising…" : "Raise Task";
-  }
-
-  get detailHeading() {
-    const a = this.activeAsset;
-    return a ? a.name : "";
   }
 
   _formatDate(isoStr) {

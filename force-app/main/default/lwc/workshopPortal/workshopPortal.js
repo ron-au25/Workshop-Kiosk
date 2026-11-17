@@ -8,6 +8,7 @@ import getWorkOrderRoot from "@salesforce/apex/KioskController.getWorkOrderRoot"
 import getKioskConfig from "@salesforce/apex/KioskController.getKioskConfig";
 import getWorkerPrefs from "@salesforce/apex/KioskController.getWorkerPrefs";
 import saveWorkerPrefs from "@salesforce/apex/KioskController.saveWorkerPrefs";
+import refreshSession from "@salesforce/apex/KioskController.refreshSession";
 import { mergeConfig } from "c/kioskConfigDefaults";
 
 const STATE = {
@@ -24,6 +25,8 @@ const STATE = {
 
 const IDLE_WARN_SECONDS = 30;
 const IDLE_TIMEOUT_MINUTES = 10;
+// Token TTL is 15 min server-side; renew well inside it (absolute cap 8h from login is enforced server-side)
+const TOKEN_REFRESH_MS = 5 * 60 * 1000;
 
 // Barcode scanner: >=4 chars arriving within 100ms window ending with Enter
 const BARCODE_MIN_LEN = 4;
@@ -69,7 +72,6 @@ export default class WorkshopPortal extends LightningElement {
   _idleTimer;
   _idleWarnTimer;
   _idleCountdownInterval;
-  _resizeObserver;
   _barcodeBuffer = "";
   _barcodeLastKeyMs = 0;
 
@@ -80,7 +82,49 @@ export default class WorkshopPortal extends LightningElement {
 
   disconnectedCallback() {
     this._clearTimers();
-    if (this._resizeObserver) this._resizeObserver.disconnect();
+    this._stopTokenRefresh();
+    if (this._onResize) window.removeEventListener("resize", this._onResize);
+  }
+
+  // Keep the 15-min token alive while a worker is signed in. Idle logout (10 min)
+  // still ends inactive sessions; the server caps the whole chain at 8h.
+  _startTokenRefresh() {
+    this._stopTokenRefresh();
+    // eslint-disable-next-line @lwc/lwc/no-async-operation
+    this._refreshInterval = setInterval(
+      () => this._refreshToken(),
+      TOKEN_REFRESH_MS
+    );
+  }
+
+  _stopTokenRefresh() {
+    if (this._refreshInterval) clearInterval(this._refreshInterval);
+    this._refreshInterval = null;
+  }
+
+  async _refreshToken() {
+    const sent = this.sessionToken;
+    if (!sent || this._refreshing) return;
+    this._refreshing = true;
+    try {
+      const res = await refreshSession({ token: sent });
+      if (this.sessionToken !== sent) return; // worker switched meanwhile
+      if (res && res.success && res.token) {
+        this.sessionToken = res.token;
+      } else {
+        this.handleSessionExpired();
+      }
+    } catch {
+      // transient network error: keep the current token, next tick retries
+    } finally {
+      this._refreshing = false;
+    }
+  }
+
+  // Child screens fire `sessionexpired` when an Apex call rejects with SESSION_EXPIRED.
+  handleSessionExpired() {
+    if (!this.sessionToken) return;
+    this.handleSwitchUser();
   }
 
   async _boot() {
@@ -131,7 +175,8 @@ export default class WorkshopPortal extends LightningElement {
 
   _setupResizeObserver() {
     this._checkOrientation();
-    window.addEventListener("resize", this._checkOrientation.bind(this));
+    this._onResize = this._checkOrientation.bind(this);
+    window.addEventListener("resize", this._onResize);
   }
 
   _checkOrientation() {
@@ -154,6 +199,7 @@ export default class WorkshopPortal extends LightningElement {
     this.activeNav = "dashboard";
     this.state = STATE.DASHBOARD;
     this._startIdleTimer();
+    this._startTokenRefresh();
     this._loadKioskConfig();
     this._loadWorkerPrefs();
     this._checkStaleClock();
@@ -541,6 +587,7 @@ export default class WorkshopPortal extends LightningElement {
 
   async handleSwitchUser() {
     this._clearTimers();
+    this._stopTokenRefresh();
     await this._flushPrefs(); // save before the token is dropped
     this.workerPrefs = {};
     this.staleClock = null;
@@ -570,15 +617,6 @@ export default class WorkshopPortal extends LightningElement {
     // End Shift: close the open time report, then full page reload ends the SF session
     await this._doAutoClockOut();
     window.location.reload();
-  }
-
-  handleDashboardRefresh() {
-    // Trigger re-render of dashboard by toggling state
-    this.state = STATE.WORK_ORDERS;
-    // eslint-disable-next-line @lwc/lwc/no-async-operation
-    setTimeout(() => {
-      this.state = STATE.DASHBOARD;
-    }, 50);
   }
 
   resetIdleTimer() {

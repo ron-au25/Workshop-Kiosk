@@ -20,7 +20,7 @@
           <template for:each={tileFields} for:item="f">
             <div key={f.key} class="kv">
               <span class="k">{f.label}</span>
-              <span class="v">{f.value}</span>
+              <span class={f.cls}>{f.value}</span>
             </div>
           </template>
         </div>
@@ -175,7 +175,7 @@
       <template lwc:if={isOrders}>
         <div class="ph">
           <h2>☰ Child work orders</h2>
-          <span class="hint">{kids.length} under this workpack</span>
+          <span class="hint">{kids.length} in this work order pack</span>
         </div>
         <template lwc:if={noKids}>
           <div class="empty">

@@ -99,6 +99,12 @@ export default class KioskRaisedWork extends LightningElement {
       this.truncated = !!parsed.truncated;
     } catch (e) {
       if (seq !== this._seq) return;
+      if ((e.body?.message || "").includes("SESSION_EXPIRED")) {
+        this.dispatchEvent(
+          new CustomEvent("sessionexpired", { bubbles: true, composed: true })
+        );
+        return;
+      }
       this.hasError = true;
       this.errorMessage = (e.body?.message || "").includes("SESSION_EXPIRED")
         ? "Your session has expired. Please sign in again."

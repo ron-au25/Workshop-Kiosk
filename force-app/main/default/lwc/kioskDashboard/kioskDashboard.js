@@ -13,6 +13,8 @@ const OK = "#21c07a";
 const WARN = "#f2b441";
 const BAD = "#e84b4b";
 const CATS = [C1, C2, C3, C4];
+const OTHER = "#8a94a6";
+const MAX_TYPES = 4; // largest work types get a colour; the rest fold into Other
 
 const PERIODS = [
   { value: "today", label: "Today" },
@@ -266,6 +268,14 @@ export default class KioskDashboard extends LightningElement {
       this.tickClock();
     } catch (e) {
       if (seq !== this._seq) return;
+      if ((e.body?.message || "").includes("SESSION_EXPIRED")) {
+        this.dispatchEvent(
+          new CustomEvent("sessionexpired", { bubbles: true, composed: true })
+        );
+        return;
+      }
+      // A failed background refresh must not blank a dashboard already on screen.
+      if (silent && (tab === "me" ? this.me : this.terr)) return;
       this.hasError = true;
       this.errorMessage = (e.body?.message || "").includes("SESSION_EXPIRED")
         ? "Your session has expired. Please sign in again."
@@ -310,7 +320,6 @@ export default class KioskDashboard extends LightningElement {
     } else {
       this.load();
     }
-    this.dispatchEvent(new CustomEvent("refresh"));
   }
 
   handleOpen(evt) {
@@ -476,6 +485,30 @@ export default class KioskDashboard extends LightningElement {
     return `Started ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   }
 
+  // My clocked hours per work type: top MAX_TYPES by hours, the rest folded into "Other".
+  get timeByType() {
+    const rows = asList(this.me?.timeByType)
+      .map((t) => ({ name: t.name, hours: num(t.hours) }))
+      .filter((t) => t.hours > 0)
+      .sort((a, b) => b.hours - a.hours);
+    const top = rows.slice(0, MAX_TYPES);
+    const rest = rows.slice(MAX_TYPES);
+    const out = top.map((t, i) => ({ ...t, color: CATS[i] }));
+    if (rest.length) {
+      out.push({
+        name: `Other (${rest.length})`,
+        hours: rest.reduce((n, t) => n + t.hours, 0),
+        color: OTHER
+      });
+    }
+    return out.map((t) => ({
+      ...t,
+      key: t.name,
+      dotStyle: "background:" + t.color,
+      hoursText: fix1(t.hours)
+    }));
+  }
+
   get util() {
     const u = this.me?.utilisation || {};
     const available = num(u.available);
@@ -484,16 +517,16 @@ export default class KioskDashboard extends LightningElement {
     const L = 2 * Math.PI * r;
     let off = 0;
     const segs = [];
-    asList(this.me?.myWorkpacks).forEach((w, i) => {
+    this.timeByType.forEach((t) => {
       if (!available) return;
-      const len = (num(w.hours) / available) * L;
+      const len = (t.hours / available) * L;
       if (len <= 0) return;
       segs.push({
-        key: w.id,
+        key: t.key,
         dash: `${Math.max(len - 3, 0.1)} ${L}`,
         offset: -off,
-        stroke: CATS[i % CATS.length],
-        title: `${w.number} · ${fix1(w.hours)} h`
+        stroke: t.color,
+        title: `${t.name} · ${fix1(t.hours)} h`
       });
       off += len;
     });

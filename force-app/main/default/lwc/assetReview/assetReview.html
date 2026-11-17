@@ -1047,9 +1047,6 @@
                   <p class="ar-plan-error">{planActionError}</p>
                 </template>
                 <template lwc:if={hasPlans}>
-                  <template lwc:if={planActionError}>
-                    <p class="ar-plan-error">{planActionError}</p>
-                  </template>
                   <div class="plan-list">
                     <template for:each={workPlansEnriched} for:item="plan">
                       <div key={plan.id} class="plan-card">

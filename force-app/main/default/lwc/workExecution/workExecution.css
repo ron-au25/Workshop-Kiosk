@@ -427,6 +427,12 @@ span.measure .type-badge {
   color: var(--rt-warning, #f2b441);
   border: 1px solid var(--rt-warning, #f2b441);
 }
+span.scrap .type-badge {
+  background: rgba(232, 75, 75, 0.25);
+  color: var(--rt-danger, #e84b4b);
+  border: 1px solid var(--rt-danger, #e84b4b);
+  text-decoration: line-through;
+}
 span.ok .type-badge {
   background: rgba(33, 192, 122, 0.12);
   color: var(--rt-success, #21c07a);

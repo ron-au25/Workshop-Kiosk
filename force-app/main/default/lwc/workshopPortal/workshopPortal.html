@@ -3,6 +3,7 @@
     class={appRootClass}
     onpointerdown={resetIdleTimer}
     onkeydown={handleGlobalKeydown}
+    onsessionexpired={handleSessionExpired}
   >
     <!-- Barcode hidden capture input -->
     <input
@@ -149,7 +150,6 @@
                   <c-kiosk-dashboard
                     session-token={sessionToken}
                     is-supervisor={isSupervisor}
-                    onrefresh={handleDashboardRefresh}
                     onopendetail={handleOpenDetail}
                   ></c-kiosk-dashboard>
                 </template>

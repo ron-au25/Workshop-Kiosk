@@ -114,11 +114,14 @@ describe("c-kiosk-dashboard", () => {
     expect(args.dateFrom.endsWith("-01")).toBe(true);
   });
 
-  it("shows a session message when the token has expired", async () => {
+  it("fires sessionexpired (portal returns to login) when the token has expired", async () => {
     getMyDashboard.mockRejectedValue({ body: { message: "SESSION_EXPIRED" } });
-    const el = mount();
+    const handler = jest.fn();
+    document.body.addEventListener("sessionexpired", handler);
+    mount();
     await flush();
-    expect(el.shadowRoot.textContent).toContain("session has expired");
+    document.body.removeEventListener("sessionexpired", handler);
+    expect(handler).toHaveBeenCalledTimes(1);
   });
 
   it("fires opendetail when Resume is pressed on an open item", async () => {

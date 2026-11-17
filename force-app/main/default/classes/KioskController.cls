@@ -2527,7 +2527,13 @@ public with sharing class KioskController {
     EmployeeSession refreshed = new EmployeeSession();
     refreshed.success = true;
     refreshed.workerId = payload.workerId;
-    refreshed.token = issueToken(payload.workerId, payload.territoryId, now);
+    // keep the ORIGINAL issue time so the 8h absolute cap really caps the chain
+    refreshed.token = issueToken(
+      payload.workerId,
+      payload.territoryId,
+      now,
+      payload.issuedAtMs
+    );
     return refreshed;
   }
 
@@ -3859,10 +3865,29 @@ public with sharing class KioskController {
         AssetId,
         Asset.Name
       FROM WorkOrder
-      WHERE RootWorkOrderId = :wpId AND Id != :wpId
+      WHERE
+        (RootWorkOrderId = :wpId
+        OR ParentWorkOrderId = :wpId)
+        AND Id != :wpId
       WITH SECURITY_ENFORCED
       ORDER BY WorkOrderNumber ASC
     ];
+    // Nothing under it (a child or standalone WO opened as its own page): list the WO itself.
+    if (wos.isEmpty()) {
+      wos = [
+        SELECT
+          Id,
+          WorkOrderNumber,
+          Subject,
+          Status,
+          WorkType.Name,
+          AssetId,
+          Asset.Name
+        FROM WorkOrder
+        WHERE Id = :wpId
+        WITH SECURITY_ENFORCED
+      ];
+    }
     Set<Id> woIds = new Set<Id>();
     for (WorkOrder w : wos)
       woIds.add(w.Id);
@@ -4756,7 +4781,10 @@ public with sharing class KioskController {
     'Est_Parts_Cost__c' => 'Est_Parts_Cost__c',
     'Critical_Path__c' => 'Critical_Path__c',
     'Shut_Scope__c' => 'Shut_Scope__c',
-    'Basic_Finish_Date__c' => 'Basic_Finish_Date__c'
+    'Basic_Finish_Date__c' => 'Basic_Finish_Date__c',
+    'Wagon_Number__c' => 'Wagon_Number__c',
+    'External_ID__c' => 'External_ID__c',
+    'DurationInMinutes' => 'DurationInMinutes'
   };
 
   /**
@@ -4778,10 +4806,19 @@ public with sharing class KioskController {
       return JSON.serialize(out);
     Id woId = (Id) workOrderId;
     List<String> wanted = new List<String>();
+    // One field the user cannot read makes WITH SECURITY_ENFORCED throw for the whole
+    // query, which would blank every tile field. Drop unreadable fields up front.
+    Map<String, Schema.SObjectField> woFields = Schema.SObjectType.WorkOrder.fields.getMap();
     for (Object o : (List<Object>) JSON.deserializeUntyped(fieldsJson)) {
       String k = String.valueOf(o);
-      if (WO_TILE_FIELDS.containsKey(k) && !wanted.contains(k))
-        wanted.add(k);
+      if (!WO_TILE_FIELDS.containsKey(k) || wanted.contains(k))
+        continue;
+      if (k != 'WorkType') {
+        Schema.SObjectField sf = woFields.get(WO_TILE_FIELDS.get(k));
+        if (sf == null || !sf.getDescribe().isAccessible())
+          continue;
+      }
+      wanted.add(k);
     }
     if (wanted.isEmpty())
       return JSON.serialize(out);
@@ -5469,7 +5506,17 @@ public with sharing class KioskController {
     String territoryId,
     DateTime issuedAt
   ) {
-    Long issuedAtMs = issuedAt.getTime();
+    return issueToken(workerId, territoryId, issuedAt, issuedAt.getTime());
+  }
+
+  /** originMs = when the session first started (login); carried through refreshes. */
+  private static String issueToken(
+    String workerId,
+    String territoryId,
+    DateTime issuedAt,
+    Long originMs
+  ) {
+    Long issuedAtMs = originMs;
     Long expiryMs = issuedAt.addMinutes(TOKEN_TTL_MINUTES).getTime();
     String payload =
       workerId +
@@ -5518,7 +5565,9 @@ public with sharing class KioskController {
       if (!constantTimeEquals(parts[4], computeHmac(payload)))
         return null;
       Long expiryMs = Long.valueOf(parts[2]);
-      if (DateTime.now().getTime() > expiryMs)
+      Long originMs = Long.valueOf(parts[3]);
+      Long nowMs = DateTime.now().getTime();
+      if (nowMs > expiryMs || nowMs > originMs + (TOKEN_MAX_HOURS * 3600000L))
         return null;
       TokenPayload p = new TokenPayload();
       p.workerId = parts[0];

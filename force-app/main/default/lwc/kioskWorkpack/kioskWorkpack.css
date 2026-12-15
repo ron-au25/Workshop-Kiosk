@@ -66,7 +66,7 @@ button {
 }
 .tag.wt {
   background: rgba(46, 143, 230, 0.16);
-  color: #7fb8f0;
+  color: var(--rt-accent-2, #7fb8f0);
 }
 .pill {
   font-size: 11px;
@@ -374,7 +374,7 @@ button {
   align-items: center;
   margin-bottom: 14px;
   padding: 10px 12px;
-  background: #0e141b;
+  background: var(--wp-bg);
   border: 1px solid var(--wp-bd);
   border-radius: 12px;
 }
@@ -592,7 +592,7 @@ button {
   gap: 12px;
 }
 .bcol {
-  background: #0e141b;
+  background: var(--wp-bg);
   border: 1px solid var(--wp-bd);
   border-radius: 12px;
   padding: 10px;
@@ -658,6 +658,22 @@ button {
   text-align: right;
   color: var(--wp-mu);
 }
+/* operations: long subject + description fill the row, hours pinned right */
+.op-line {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+  gap: 16px;
+  padding: 10px 14px;
+  font-size: 13px;
+}
+.op-line .n {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.op-line .h {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .tr {
   display: grid;
   grid-template-columns: 1fr 1.3fr 90px;
@@ -688,9 +704,24 @@ button {
   gap: 22px;
   padding: 12px 14px;
   border-radius: 10px;
-  background: #0e141b;
+  background: var(--wp-bg);
   border: 1px solid var(--wp-bd);
   margin-bottom: 12px;
+}
+
+/* raised tasks: WO number sized to content so it never overlaps the subject */
+.op.raised {
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+  gap: 16px;
+  padding: 10px 14px;
+  font-size: 13px;
+}
+.op.raised .n {
+  font-size: 14px;
+  font-weight: 600;
+}
+.op.raised .h {
+  white-space: nowrap;
 }
 
 /* raised rows open the shared task editor */

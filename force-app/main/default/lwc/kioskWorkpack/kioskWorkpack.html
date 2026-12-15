@@ -421,7 +421,7 @@
         <template lwc:if={hasOps}>
           <div class="ops">
             <template for:each={ops} for:item="o">
-              <div key={o.id} class="op">
+              <div key={o.id} class="op op-line">
                 <span class="n">{o.num}</span>
                 <span>{o.text}</span>
                 <span class="h">{o.hours}</span>
